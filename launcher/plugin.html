@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>hockey.live launcher</title>
+<script src="https://msx.benzac.de/js/tvx-plugin.min.js"></script>
+<script>
+(function () {
+    var url = 'launcher.js?t=' + Date.now();
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.setRequestHeader('Cache-Control', 'no-cache');
+    xhr.onload = function () {
+        if (xhr.status === 200) {
+            var script = document.createElement('script');
+            script.text = xhr.responseText;
+            document.head.appendChild(script);
+        }
+    };
+    xhr.send();
+}());
+</script></head><body></body></html>

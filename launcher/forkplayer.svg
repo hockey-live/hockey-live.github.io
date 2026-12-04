@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+  <path fill="#1d1f20" d="M0 0h600v600H0z"/>
+  <rect x="143" y="125" width="320" height="290" rx="65" fill="none" stroke="#fff" stroke-width="13"/>
+  <path fill="#fff" d="M96 125h153v61H96z"/>
+  <text x="172" y="168" fill="#1d1f20" font-family="Arial,sans-serif" font-size="37" font-weight="bold" text-anchor="middle">WEB</text>
+  <path fill="#009bed" d="M239 193 359 260Q372 269 359 278L239 340Z"/>
+  <path fill="none" stroke="#1d1f20" stroke-width="6" d="m246 194 83 77-89 69m0-143 119 81"/>
+  <text x="303" y="377" fill="#fff" font-family="Arial,sans-serif" font-size="39" text-anchor="middle">ForkPlayer</text>
+  <text x="300" y="484" fill="#fff" font-family="Arial,sans-serif" font-size="31" text-anchor="middle">ForkPlayer Beta</text>
+</svg>

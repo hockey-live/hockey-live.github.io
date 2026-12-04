@@ -1,0 +1,10 @@
+{
+  "name": "hockey.live",
+  "version": "1.1.7",
+  "parameter": "content:request:interaction:init@https://hockey-live.github.io/launcher/plugin.html",
+  "launcher": {
+    "icon": "blank",
+    "image": "https://hockey-live.github.io/launcher-icon.png",
+    "color": "#071634"
+  }
+}

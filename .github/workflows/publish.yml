@@ -1,0 +1,69 @@
+name: Publish hockey.live
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/10 * * * *'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish-site
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Read private sources
+        uses: actions/checkout@v4
+        with:
+          repository: hockey-live/hockey-live-source
+          ssh-key: ${{ secrets.SOURCE_READ_KEY }}
+          persist-credentials: false
+          path: source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Refresh backup and prepare site
+        shell: bash
+        run: |
+          if ! node source/scripts/update-schedule.mjs > "$RUNNER_TEMP/refresh.log" 2>&1; then
+            echo '::error::Backup refresh failed; the published site was preserved.'
+            exit 1
+          fi
+          if ! node source/scripts/build-site.mjs > "$RUNNER_TEMP/build.log" 2>&1; then
+            echo '::error::Site preparation failed; the published site was preserved.'
+            exit 1
+          fi
+      - name: Check out published files
+        uses: actions/checkout@v4
+        with:
+          path: published
+      - name: Update published files
+        shell: bash
+        run: |
+          rsync -a --delete --exclude='.git/' source/.site/ published/
+          cd published
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m 'Publish site'
+            git push
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: source/.site
+          retention-days: 1
+      - name: Deploy site
+        id: deployment
+        uses: actions/deploy-pages@v4

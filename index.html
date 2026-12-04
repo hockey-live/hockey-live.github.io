@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <title>hockey.live</title>
+  <!-- Yandex.Metrika counter: basic visit analytics, without session recording. -->
+  <script>
+    (function(m,e,t,r,i,k,a){
+      m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+      m[i].l=1*new Date();
+      for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r){return;}}
+      k=e.createElement(t);a=e.getElementsByTagName(t)[0];k.async=1;k.src=r;a.parentNode.insertBefore(k,a);
+    })(window,document,'script','https://mc.yandex.ru/metrika/tag.js?id=114851594','ym');
+    ym(114851594,'init',{ssr:true,clickmap:true,ecommerce:'dataLayer',referrer:document.referrer,url:location.origin+location.pathname,accurateTrackBounce:true,trackLinks:true});
+  </script>
+  <noscript><div><img src="https://mc.yandex.ru/watch/114851594" style="position:absolute;left:-9999px" alt=""></div></noscript>
+  <script>
+    // Every launch gets a fresh asset key, including launches from older
+    // saved MSX menu links and reloads of an already-open page.
+    window.hockeyAssetVersion = String(Date.now());
+    document.write('<link rel="stylesheet" href="style.css?v=' + window.hockeyAssetVersion + '">');
+  </script>
+</head>
+<body>
+  <div id="app">
+    <header><span class="brand">hockey<span>.live</span></span><span id="clock"></span></header>
+    <div class="tv-layout schedule-view">
+      <aside id="leagueNav" aria-label="Лиги"><h2>Лиги</h2><div id="leagueButtons"></div></aside>
+      <main class="schedule-area">
+        <section id="featured" class="featured-match" aria-live="polite">
+          <p id="featuredKicker" class="featured-kicker">ХОККЕЙ НА БОЛЬШОМ ЭКРАНЕ</p>
+          <h1 id="heading">Расписание матчей</h1>
+          <p id="status" role="status">Загрузка расписания…</p>
+        </section>
+        <nav id="toolbar"><button id="refresh">Обновить</button><button id="filter">Расписание</button><button id="help">Помощь</button></nav>
+        <div id="list"></div>
+      </main>
+      <aside id="sourcePanel" aria-label="Источники"><h2>Источники</h2><p id="sourceHint">Выберите матч, чтобы увидеть доступные трансляции.</p><div id="sourceList"></div></aside>
+    </div>
+  </div>
+  <section id="playback" class="hidden">
+    <object id="avplayer" type="application/avplayer"></object>
+    <video id="nativeVideo" controls autoplay playsinline></video>
+    <iframe id="webplayer" title="Плеер трансляции" tabindex="-1" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    <div id="playerTouchGuard" aria-hidden="true"></div>
+    <div id="playerbar"><span id="playerTitle"></span><button id="hidePlayerMenu">Скрыть меню</button><button id="closePlayer">К источникам</button><button id="retryPlayer">Перезапустить</button><button id="togglePlayer">Пауза / Старт</button><p id="playerStatus" role="status"></p></div>
+  </section>
+  <div id="modal" class="hidden"><div class="dialog"><h2 id="modalTitle"></h2><p id="modalText"></p><button id="dismiss">Понятно</button><button id="exit" class="hidden">Выйти</button></div></div>
+  <script>
+    ['data.js', 'vk-player.js', 'youtube-player.js', 'app.js'].forEach(function (file) {
+      document.write('<script src="' + file + '?v=' + window.hockeyAssetVersion + '"><\/script>');
+    });
+  </script>
+</body>
+</html>
