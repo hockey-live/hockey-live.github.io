@@ -1,9 +1,10 @@
 (function (root) {
     'use strict';
     var base = String.fromCharCode(104,116,116,112,115,58,47,47,111,110,104,111,99,107,101,121,46,116,118,47);
-    // Older MSX WebViews reject Fly's TLS. On GitHub Pages both the UI and
-    // the regularly refreshed schedule snapshot come from the same host.
+    // Google serves the live schedule; GitHub Pages keeps a backup copy.
     var githubPages = /(^|\.)github\.io$/i.test(window.location.hostname);
+    var googleSchedule = 'https://script.google.com/macros/s/AKfycbzw-28vq5iRmMn-6Kv-70lz4mqya6H_JFJIxfyEOouVmWiF6W2h814w63rx9NaI48Do/exec';
+    var scheduleRequestId = 0;
     function clean(value) { return (value || '').replace(/\s+/g, ' ').trim(); }
     function sourceGroupLabel(value) {
         var group = clean(value).replace(/:$/, '');
@@ -251,6 +252,43 @@
         try { xhr.send(); } catch (error) { finish(error); }
         return function () { finished = true; xhr.abort(); };
     }
+    function requestGoogleSchedule(callback) {
+        var name = 'hockeySchedule_' + Date.now() + '_' + (++scheduleRequestId);
+        var script = document.createElement('script');
+        var finished = false;
+        var cancelBackup;
+        var timer;
+        function cleanup() {
+            clearTimeout(timer);
+            script.onerror = null;
+            if (script.parentNode) { script.parentNode.removeChild(script); }
+            delete root[name];
+        }
+        function backup() {
+            if (finished) { return; }
+            finished = true;
+            cleanup();
+            cancelBackup = requestText('data/schedule.html?_=' + Date.now(), callback, 'snapshot', true);
+        }
+        root[name] = function (result) {
+            if (finished) { return; }
+            if (!result || result.ok !== true || typeof result.html !== 'string' ||
+                !/id\s*=\s*['\"]gametable['\"]/i.test(result.html)) { backup(); return; }
+            finished = true;
+            cleanup();
+            callback(null, result.html, 'google');
+        };
+        script.async = true;
+        script.src = googleSchedule + '?callback=' + name + '&_=' + Date.now();
+        script.onerror = backup;
+        timer = setTimeout(backup, 20000);
+        try { document.head.appendChild(script); } catch (error) { backup(); }
+        return function () {
+            finished = true;
+            cleanup();
+            if (cancelBackup) { cancelBackup(); }
+        };
+    }
     function downloadText(url, referer, callback) {
         if (githubPages || !root.tizen || !tizen.download || !tizen.filesystem) {
             // GitHub Pages cannot run a proxy. It publishes a UTF-8 schedule
@@ -260,9 +298,7 @@
                     callback(new Error('Этот источник требует серверный разбор и временно недоступен в версии GitHub Pages.'));
                     return function () {};
                 }
-                // Read the copy refreshed by Actions on our own host. This avoids
-                // third-party blocks, CORS and long fallback delays on TV browsers.
-                return requestText('data/schedule.html?_=' + Date.now(), callback, 'snapshot', true);
+                return requestGoogleSchedule(callback);
             }
             var endpoint = new RegExp(String.fromCharCode(94,104,116,116,112,115,58,92,47,92,47,111,110,104,111,99,107,101,121,92,46,116,118,92,47,115,99,104,101,100,117,108,101,95,116,97,98,108,101,92,46,112,104,112),"i").test(url)
                 ? '/api/schedule?_=' + Date.now()
