@@ -11,11 +11,12 @@
         if (!group) { return 'Other'; }
         return group.replace(/\b[a-z]/g, function (letter) { return letter.toUpperCase(); });
     }
-    // Checked, not working: freestr, hlsst, xstream, streamc, mtchor, alieztv, ddlive, plytvme, ppvst, timstr (no video or audio).
+    // Re-enabled for playback checks: plytvme, sportpl, fluidtv, mtchor, alieztv.
+    // Checked, not working: freestr, hlsst, xstream, streamc, ddlive, ppvst, timstr (no video or audio).
     // Checked: lovecdn, kscope, and vidcdn play video without sound; hidden pending investigation.
-    // Not checked yet (no available broadcasts): asiria, fluidtv, rutube; try again next time.
+    // Not checked yet (no available broadcasts): asiria, rutube; try again next time.
     // Other providers below were previously blocked after playback failures.
-    var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|mtchor|alieztv|ddlive|plytvme|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|fluidtv|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm)(?:$|[^a-z0-9])/i;
+    var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|ddlive|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm)(?:$|[^a-z0-9])/i;
     function localTime(value) {
         var match = /^(\d{1,2}):(\d{2})$/.exec(clean(value));
         if (!match) { return clean(value); }
