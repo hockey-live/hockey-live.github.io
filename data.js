@@ -11,13 +11,13 @@
         if (!group) { return 'Other'; }
         return group.replace(/\b[a-z]/g, function (letter) { return letter.toUpperCase(); });
     }
-    // Re-enabled for playback checks: fluidtv, mtchor. sportpl is not blocked by name.
-    // Hidden after user playback checks: plytvme, alieztv (intrusive player ads).
+    // Re-enabled for playback checks: fluidtv.
+    // Hidden at the user's request after playback checks: plytvme, alieztv, mtchor, sportpl.
     // Checked, not working: freestr, hlsst, xstream, streamc, ddlive, ppvst, timstr (no video or audio).
     // Checked: lovecdn, kscope, and vidcdn play video without sound; hidden pending investigation.
     // Not checked yet (no available broadcasts): asiria, rutube; try again next time.
     // Other providers below were previously blocked after playback failures.
-    var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|plytvme|alieztv|ddlive|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm)(?:$|[^a-z0-9])/i;
+    var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|plytvme|alieztv|mtchor|sportpl|ddlive|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm)(?:$|[^a-z0-9])/i;
     function localTime(value) {
         var match = /^(\d{1,2}):(\d{2})$/.exec(clean(value));
         if (!match) { return clean(value); }
