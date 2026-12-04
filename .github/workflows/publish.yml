@@ -39,10 +39,7 @@ jobs:
       - name: Preserve last published schedule
         shell: bash
         run: |
-          if [ -f published/data/schedule.html ]; then
-            mkdir -p source/data
-            cp published/data/schedule.html source/data/schedule.html
-          fi
+          node source/scripts/select-schedule.mjs source/data/schedule.html published/data/schedule.html
       - name: Refresh backup and prepare site
         shell: bash
         run: |
