@@ -11,12 +11,13 @@
         if (!group) { return 'Other'; }
         return group.replace(/\b[a-z]/g, function (letter) { return letter.toUpperCase(); });
     }
-    // Re-enabled for playback checks: plytvme, sportpl, fluidtv, mtchor, alieztv.
+    // Re-enabled for playback checks: fluidtv, mtchor. sportpl is not blocked by name.
+    // Hidden after user playback checks: plytvme, alieztv (intrusive player ads).
     // Checked, not working: freestr, hlsst, xstream, streamc, ddlive, ppvst, timstr (no video or audio).
     // Checked: lovecdn, kscope, and vidcdn play video without sound; hidden pending investigation.
     // Not checked yet (no available broadcasts): asiria, rutube; try again next time.
     // Other providers below were previously blocked after playback failures.
-    var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|ddlive|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm)(?:$|[^a-z0-9])/i;
+    var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|plytvme|alieztv|ddlive|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm)(?:$|[^a-z0-9])/i;
     function localTime(value) {
         var match = /^(\d{1,2}):(\d{2})$/.exec(clean(value));
         if (!match) { return clean(value); }
@@ -67,6 +68,9 @@
         return /^https?:/.test(anchor.href) ? anchor.href : '';
     }
     function playerFromLink(url) {
+        if (/^https:\/\/sportplus\.watch\/hockey\//i.test(url)) {
+            return {type:'embedded', url:url};
+        }
         var youtube = new RegExp(String.fromCharCode(94,104,116,116,112,115,58,92,47,92,47,111,110,104,111,99,107,101,121,92,46,116,118,92,47,110,112,95,121,111,117,116,117,98,101,92,46,112,104,112,92,63,99,104,97,110,110,101,108,61,40,91,65,45,90,97,45,122,48,45,57,95,45,93,123,49,49,125,41,36),"i").exec(url);
         if (youtube) {
             return {type:'embedded', url:'https://www.youtube-nocookie.com/embed/' + youtube[1] + '?autoplay=1&playsinline=1&controls=1&rel=0&enablejsapi=1&mute=0'};
@@ -219,7 +223,7 @@
                 }
                 if (linkNode.nodeType !== 1 || linkNode.tagName.toLowerCase() !== 'a') { continue; }
                 var url = absolute(linkNode.getAttribute('href'));
-                if (url && url.indexOf(base) === 0) {
+                if (url && (url.indexOf(base) === 0 || /^https:\/\/sportplus\.watch\/hockey\//i.test(url))) {
                     var label = clean(linkNode.textContent);
                     var detail = clean(linkNode.getAttribute('title'));
                     if (!temporarilyDisabledSource.test(label + ' ' + detail + ' ' + url)) {
