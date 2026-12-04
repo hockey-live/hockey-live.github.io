@@ -32,21 +32,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Check out published files
+        uses: actions/checkout@v4
+        with:
+          path: published
+      - name: Preserve last published schedule
+        shell: bash
+        run: |
+          if [ -f published/data/schedule.html ]; then
+            mkdir -p source/data
+            cp published/data/schedule.html source/data/schedule.html
+          fi
       - name: Refresh backup and prepare site
         shell: bash
         run: |
           if ! node source/scripts/update-schedule.mjs > "$RUNNER_TEMP/refresh.log" 2>&1; then
-            echo '::error::Backup refresh failed; the published site was preserved.'
-            exit 1
+            echo '::warning::Schedule refresh failed; keeping the last copy and publishing UI updates.'
           fi
           if ! node source/scripts/build-site.mjs > "$RUNNER_TEMP/build.log" 2>&1; then
             echo '::error::Site preparation failed; the published site was preserved.'
             exit 1
           fi
-      - name: Check out published files
-        uses: actions/checkout@v4
-        with:
-          path: published
       - name: Update published files
         shell: bash
         run: |
