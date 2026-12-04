@@ -67,7 +67,7 @@
     function playerFromLink(url) {
         var youtube = new RegExp(String.fromCharCode(94,104,116,116,112,115,58,92,47,92,47,111,110,104,111,99,107,101,121,92,46,116,118,92,47,110,112,95,121,111,117,116,117,98,101,92,46,112,104,112,92,63,99,104,97,110,110,101,108,61,40,91,65,45,90,97,45,122,48,45,57,95,45,93,123,49,49,125,41,36),"i").exec(url);
         if (youtube) {
-            return {type:'embedded', url:'https://www.youtube-nocookie.com/embed/' + youtube[1] + '?autoplay=1&playsinline=1&controls=1&rel=0&enablejsapi=1&mute=1'};
+            return {type:'embedded', url:'https://www.youtube-nocookie.com/embed/' + youtube[1] + '?autoplay=1&playsinline=1&controls=1&rel=0&enablejsapi=1&mute=0'};
         }
         var vk = new RegExp(String.fromCharCode(94,104,116,116,112,115,58,92,47,92,47,111,110,104,111,99,107,101,121,92,46,116,118,92,47,110,112,95,118,107,92,46,112,104,112,92,63,99,104,97,110,110,101,108,61,40,91,94,35,93,43,41,36),"i").exec(url);
         if (vk) {
@@ -229,78 +229,45 @@
         }
         return games;
     }
+    // XMLHttpRequest also works on older LG/Samsung engines without fetch/Promise.
+    function requestText(url, callback, origin, validateSchedule) {
+        var xhr = new XMLHttpRequest();
+        var finished = false;
+        function finish(error, html) {
+            if (finished) { return; }
+            finished = true;
+            callback(error, html, origin);
+        }
+        xhr.open('GET', url, true);
+        xhr.timeout = 15000;
+        xhr.onload = function () {
+            if (xhr.status < 200 || xhr.status >= 300) { finish(new Error('Сервер вернул HTTP ' + xhr.status + '.')); return; }
+            var html = xhr.responseText;
+            if (validateSchedule && !/id\s*=\s*['\"]gametable['\"]/i.test(html)) { finish(new Error('Сервер не вернул расписание')); return; }
+            finish(null, html);
+        };
+        xhr.onerror = function () { finish(new Error('Не удалось соединиться с сервером расписания.')); };
+        xhr.ontimeout = function () { finish(new Error('Сервер расписания не ответил за 15 секунд.')); };
+        try { xhr.send(); } catch (error) { finish(error); }
+        return function () { finished = true; xhr.abort(); };
+    }
     function downloadText(url, referer, callback) {
-        if (!root.tizen || !tizen.download || !tizen.filesystem) {
+        if (githubPages || !root.tizen || !tizen.download || !tizen.filesystem) {
             // GitHub Pages cannot run a proxy. It publishes a UTF-8 schedule
             // snapshot, refreshed by GitHub Actions every ten minutes.
-            var cancelled = false;
             if (githubPages) {
                 if (!new RegExp(String.fromCharCode(94,104,116,116,112,115,58,92,47,92,47,111,110,104,111,99,107,101,121,92,46,116,118,92,47,115,99,104,101,100,117,108,101,95,116,97,98,108,101,92,46,112,104,112),"i").test(url)) {
                     callback(new Error('Этот источник требует серверный разбор и временно недоступен в версии GitHub Pages.'));
                     return function () {};
                 }
-                var timer;
-                var timeout = new Promise(function (_, reject) {
-                    timer = setTimeout(function () { reject(new Error('Прямой запрос не ответил')); }, 12000);
-                });
-                var direct = fetch(url, {cache:'no-store', credentials:'omit'})
-                    .then(function (response) {
-                        if (!response.ok) { throw new Error('HTTP ' + response.status); }
-                        return response.arrayBuffer();
-                    })
-                    .then(function (buffer) {
-                        var html = decodeSchedule(new Uint8Array(buffer));
-                        if (!/id\s*=\s*['\"]gametable['\"]/i.test(html)) { throw new Error('Сайт не вернул расписание'); }
-                        return html;
-                    });
-                Promise.race([direct, timeout]).then(function (html) {
-                    clearTimeout(timer);
-                    if (!cancelled) { callback(null, html, 'direct'); }
-                }).catch(function () {
-                    clearTimeout(timer);
-                    if (cancelled) { return; }
-                    var pagesTimer;
-                    var pagesTimeout = new Promise(function (_, reject) {
-                        pagesTimer = setTimeout(function () { reject(new Error('Cloudflare не ответил')); }, 12000);
-                    });
-                    var pagesRequest = fetch('https://hockey-live.pages.dev/api/schedule?_=' + Date.now(), {cache:'no-store', credentials:'omit'})
-                        .then(function (response) {
-                            if (!response.ok) { throw new Error('HTTP ' + response.status); }
-                            return response.arrayBuffer();
-                        })
-                        .then(function (buffer) {
-                            var html = decodeSchedule(new Uint8Array(buffer));
-                            if (!/id\s*=\s*['\"]gametable['\"]/i.test(html)) { throw new Error('Cloudflare не вернул расписание'); }
-                            return html;
-                        });
-                    Promise.race([pagesRequest, pagesTimeout]).then(function (html) {
-                        clearTimeout(pagesTimer);
-                        if (!cancelled) { callback(null, html, 'pages'); }
-                    }).catch(function () {
-                    clearTimeout(pagesTimer);
-                    if (cancelled) { return; }
-                    fetch('data/schedule.html?_=' + Date.now(), {cache:'no-store'})
-                    .then(function (response) {
-                        if (!response.ok) { throw new Error('Сервер вернул HTTP ' + response.status + '.'); }
-                        return response.text();
-                    })
-                    .then(function (text) { if (!cancelled) { callback(null, text, 'snapshot'); } })
-                    .catch(function (error) { if (!cancelled) { callback(error); } });
-                    });
-                });
-                return function () { cancelled = true; };
+                // Read the copy refreshed by Actions on our own host. This avoids
+                // third-party blocks, CORS and long fallback delays on TV browsers.
+                return requestText('data/schedule.html?_=' + Date.now(), callback, 'snapshot', true);
             }
             var endpoint = new RegExp(String.fromCharCode(94,104,116,116,112,115,58,92,47,92,47,111,110,104,111,99,107,101,121,92,46,116,118,92,47,115,99,104,101,100,117,108,101,95,116,97,98,108,101,92,46,112,104,112),"i").test(url)
                 ? '/api/schedule?_=' + Date.now()
                 : '/api/proxy?url=' + encodeURIComponent(url) + '&referer=' + encodeURIComponent(referer || base);
-            fetch(endpoint, {cache:'no-store', credentials:'same-origin'})
-                .then(function (response) {
-                    if (!response.ok) { throw new Error('Сервер вернул HTTP ' + response.status + '.'); }
-                    return response.text();
-                })
-                .then(function (text) { if (!cancelled) { callback(null, text); } })
-                .catch(function (error) { if (!cancelled) { callback(error); } });
-            return function () { cancelled = true; };
+            return requestText(endpoint, callback);
         }
         var finished = false;
         var downloadId;

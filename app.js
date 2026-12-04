@@ -1,6 +1,8 @@
 (function () {
     'use strict';
     var games = [];
+    var uiVersion = 'TV-2';
+    var historyGuard = false;
     var selectedGame = null;
     var playbackGame = null;
     var selectedSource = null;
@@ -46,9 +48,9 @@
         if (nativeVideo) {
             nativeVideo.muted = false;
             nativeVideo.volume = 1;
-            nativeVideo.play().then(function () {
+            playVideo(nativeVideo, function () {
                 element('playerStatus').textContent = 'Звук включён.';
-            }).catch(function () {
+            }, function () {
                 element('playerStatus').textContent = 'Браузер не разрешил автоматический запуск звука.';
             });
             showPlayerBar(); return;
@@ -60,6 +62,22 @@
             showPlayerBar();
         }
     };
+    function playVideo(video, success, failure) {
+        try {
+            var result = video.play();
+            if (result && typeof result.then === 'function') { result.then(success || function () {}, failure || function () {}); }
+            else if (success) { success(); }
+        } catch (error) { if (failure) { failure(error); } }
+    }
+    function scheduleStatus(html, origin) {
+        var text = games.length + ' матчей · ' + uiVersion;
+        if (origin !== 'snapshot') { return text + ' · Обновлено ' + new Date().toLocaleTimeString(); }
+        var stamp = /hockey-live-schedule-updated:([^\s<]+)/.exec(html);
+        var updated = stamp && new Date(stamp[1]);
+        if (!updated || isNaN(updated.getTime())) { return text + ' · Копия с GitHub, дата неизвестна'; }
+        return text + ' · Расписание от ' + updated.toLocaleString() +
+            (Date.now() - updated.getTime() > 1800000 ? ' · Копия могла устареть' : '');
+    }
     function tryEmbeddedSound() {
         var frame = element('webplayer');
         if (!frame || !frame.contentWindow) { return; }
@@ -333,7 +351,7 @@
             try { games = HockeyData.parseSchedule(html); }
             catch (parseError) { status(parseError.message); return; }
             selectedGame = null; playbackGame = null; activeLeagueKey = null;
-            render(); status(games.length + (origin === 'snapshot' ? ' матчей · Сохранённая копия, обновление не удалось' : ' матчей · Обновлено ' + new Date().toLocaleTimeString())); focusFirst();
+            render(); status(scheduleStatus(html, origin)); focusFirst();
         });
     }
     function hidePlayerBar(manual) {
@@ -415,28 +433,22 @@
         var isVK = HockeyVK.isVK(url);
         if (isVK) { url = HockeyVK.prepare(url); }
         var isWcaster = /webcaster\.pro\/iframe\/feed\/start\//i.test(url);
-        var isStreamc = /streamc/i.test(url);
-        var isKorast = /korast/i.test(url);
-        var isHlsst = /hlsst/i.test(url);
         wcasterActive = isWcaster;
         element('webplayer').className = '';
         element('webplayer').style.cssText = '';
         element('webplayer').src = url;
         element('webplayer').onload = function () {
             tryEmbeddedSound();
-            setTimeout(tryEmbeddedSound, 1200);
             clearInterval(embeddedAutoSoundTimer);
-            if (isStreamc || isKorast || isHlsst) {
-                var soundAttempts = 0;
-                embeddedAutoSoundTimer = setInterval(function () {
-                    if (!playing || ++soundAttempts > 16) {
-                        clearInterval(embeddedAutoSoundTimer);
-                        embeddedAutoSoundTimer = null;
-                        return;
-                    }
-                    tryEmbeddedSound();
-                }, 500);
-            }
+            var soundAttempts = 0;
+            embeddedAutoSoundTimer = setInterval(function () {
+                if (!playing || ++soundAttempts > 8) {
+                    clearInterval(embeddedAutoSoundTimer);
+                    embeddedAutoSoundTimer = null;
+                    return;
+                }
+                tryEmbeddedSound();
+            }, 1000);
             if (isWcaster) {
                 soundButton.className = '';
                 clearTimeout(wcasterAutoSoundTimer);
@@ -451,7 +463,7 @@
             if (playing && !playerMenuHiddenManually) { element('hidePlayerMenu').focus(); }
             // Let the TV remote control the provider's own player. The
             // system Back event below returns control to our application.
-            if (!youtube && !isVK && playing) {
+            if (!youtube && !isVK && playing && window.tizen) {
                 embeddedFocusMode = true;
                 element('playerStatus').textContent = 'Фокус передан плееру. Назад — вернуться в приложение.';
                 setTimeout(function () {
@@ -490,10 +502,10 @@
             nativeVideo.src = url;
             nativeVideo.onloadedmetadata = function () {
                 if (token !== generation) { return; }
-                nativeVideo.play().then(function () {
+                playVideo(nativeVideo, function () {
                     element('playerStatus').textContent = 'Прямой поток · звук включён.';
                     showPlayerBar();
-                }).catch(function () {
+                }, function () {
                     element('playerStatus').textContent = 'Нажмите OK или «Включить звук» для запуска потока.';
                     soundButton.className = '';
                     soundButton.focus();
@@ -583,7 +595,7 @@
         showPlayerBar();
         if (vkPlayer) { vkPlayer.toggle(command); return; }
         if (nativeVideo) {
-            if (nativeVideo.paused) { nativeVideo.play().catch(function () {}); }
+            if (nativeVideo.paused) { playVideo(nativeVideo); }
             else { nativeVideo.pause(); }
             return;
         }
@@ -620,16 +632,10 @@
         // and the application-level tizenhwkey/keydown handlers. Treat the
         // duplicate delivery as one press so we stop at the source list.
         var now = Date.now();
-        if (now - lastBackAt < 700) { return; }
+        if (now - lastBackAt < 250) { return; }
         lastBackAt = now;
         if (element('modal').className !== 'hidden') { dismiss(); return; }
         if (playing) {
-            if (!playerMenuOpened) {
-                playerMenuOpened = true;
-                showPlayerBar(true);
-                element('hidePlayerMenu').focus();
-                return;
-            }
             returnToSources();
             return;
         }
@@ -639,7 +645,7 @@
             render();
             element('list').scrollTop = savedListScrollTop;
             status(games.length + ' матчей · Местное время телевизора (' + HockeyData.timezoneLabel() + ')');
-            load();
+            focusGame(lastSelectedGame);
             return;
         }
         if (document.activeElement && document.activeElement.gameRef) {
@@ -665,9 +671,9 @@
     }
     function move(key) {
         var scope = element('modal').className !== 'hidden' ? element('modal') : playing ? element('playerbar') : element('app');
-        var buttons = Array.prototype.filter.call(scope.querySelectorAll('button'), function (button) { return button.offsetWidth > 0 && button.offsetHeight > 0; });
+        var buttons = [];
         var current = document.activeElement;
-        if (buttons.indexOf(current) < 0) { if (buttons[0]) { buttons[0].focus(); } return; }
+        if (!current || current.tagName !== 'BUTTON' || !scope.contains(current)) { focusFirst(); return; }
 
         var toolbar = element('toolbar');
         if (!playing && toolbar && toolbar.contains(current)) {
@@ -771,6 +777,7 @@
             }
             return;
         }
+        if (!buttons.length) { buttons = Array.prototype.filter.call(scope.querySelectorAll('button'), function (button) { return button.offsetWidth > 0 && button.offsetHeight > 0; }); }
         var box = current.getBoundingClientRect();
         var best = null; var score = Infinity;
         buttons.forEach(function (button) {
@@ -798,7 +805,7 @@
     element('filter').onclick = function () { sourcesOnly = !sourcesOnly; selectedGame = null; activeLeagueKey = null; element('list').scrollTop = 0; render(); status(games.length + ' матчей · Местное время телевизора (' + HockeyData.timezoneLabel() + ')'); focusFirst(); };
     element('help').onclick = function () { showModal('Контакты / Contact', 'Вопросы, ошибки, предложения и реклама:\nQuestions, bug reports, feedback and advertising:\n\nhockeylive.app@gmail.com'); };
     element('dismiss').onclick = dismiss;
-    element('exit').onclick = function () { if (window.tizen) { tizen.application.getCurrentApplication().exit(); } else { dismiss(); } };
+    element('exit').onclick = function () { if (window.tizen) { tizen.application.getCurrentApplication().exit(); } else if (historyGuard) { historyGuard = false; history.go(-2); } else { dismiss(); } };
     element('hidePlayerMenu').onclick = function () { hidePlayerBar(true); };
     element('closePlayer').onclick = returnToSources;
     element('retryPlayer').onclick = function () { play(selectedSource); };
@@ -822,8 +829,12 @@
         });
     }
     document.addEventListener('keydown', function (event) {
-        var key = event.keyCode;
-        if (key === 10009 || key === 27 || key === 8) { event.preventDefault(); back(); return; }
+        var key = event.keyCode || event.which;
+        if (key === 10009 || key === 461 || key === 27 || key === 8 || event.key === 'BrowserBack' || event.key === 'GoBack') {
+            event.preventDefault(); event.stopPropagation();
+            if (!event.repeat) { back(); }
+            return;
+        }
         if (playing && element('playerbar').className === 'dim' && (key === 13 || (key >= 37 && key <= 40))) {
             event.preventDefault();
             playerMenuOpened = true;
@@ -833,8 +844,31 @@
         }
         if (playing && !youtubePlayer) { showPlayerBar(); }
         if (key >= 37 && key <= 40) { event.preventDefault(); move(key); }
-        if (key === 13 && document.activeElement.tagName === 'BUTTON') { event.preventDefault(); document.activeElement.click(); }
+        if (key === 13 && !event.repeat && document.activeElement && document.activeElement.tagName === 'BUTTON') { event.preventDefault(); document.activeElement.click(); }
         if (playing && (key === 10252 || key === 415 || key === 19)) { event.preventDefault(); toggle(key); }
+    }, true);
+    // webOS may use history.back() instead of sending a key to the page.
+    if (/webos|web0s|netcast/i.test(navigator.userAgent) && window.history && history.pushState) {
+        try {
+            if (!history.state || history.state.hockeyLive !== 'guard') {
+                history.replaceState({hockeyLive:'base'}, '');
+                history.pushState({hockeyLive:'guard'}, '');
+            }
+            historyGuard = true;
+            window.addEventListener('popstate', function (event) {
+                if (!historyGuard || !event.state || event.state.hockeyLive !== 'base') { return; }
+                back();
+                history.pushState({hockeyLive:'guard'}, '');
+            });
+        } catch (error) {}
+    }
+    // Third-party frames must not keep the remote focus on non-Tizen TVs.
+    window.addEventListener('blur', function () {
+        setTimeout(function () {
+            if (playing && !window.tizen && document.activeElement === element('webplayer')) {
+                element('hidePlayerMenu').focus();
+            }
+        }, 0);
     });
     document.addEventListener('focusin', function (event) {
         if (event.target && event.target.gameRef) { lastMatchFocus = event.target; }
@@ -844,7 +878,7 @@
     if (window.tizen && tizen.tvinputdevice) {
         ['MediaPlayPause', 'MediaPlay', 'MediaPause'].forEach(function (key) { try { tizen.tvinputdevice.registerKey(key); } catch (error) {} });
     }
-    function clock() { element('clock').textContent = new Date().toLocaleTimeString(); }
-    clock(); setInterval(clock, 1000);
+    function clock() { var now = new Date(); element('clock').textContent = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + ' · ' + uiVersion; }
+    clock(); setInterval(clock, 30000);
     element('refresh').focus(); load();
 }());

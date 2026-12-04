@@ -19,6 +19,9 @@
     // Every launch gets a fresh asset key, including launches from older
     // saved MSX menu links and reloads of an already-open page.
     window.hockeyAssetVersion = String(Date.now());
+    var agent = navigator.userAgent || '';
+    var television = /webos|web0s|netcast|tizen|smart.?tv|hbbtv|googletv|android tv/i.test(agent);
+    if (television || !/iphone|ipad|ipod|mobile|android/i.test(agent)) { document.documentElement.className = 'tv-ui'; }
     document.write('<link rel="stylesheet" href="style.css?v=' + window.hockeyAssetVersion + '">');
   </script>
 </head>

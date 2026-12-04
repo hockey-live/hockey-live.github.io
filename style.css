@@ -106,3 +106,63 @@
   .dialog p { font-size:14px; line-height:1.4; margin:0; }
   .dialog button { margin-top:12px; padding:8px 18px; }
 }
+
+/* Common TV canvas: flex and margins work before CSS Grid/flex-gap support. */
+.tv-ui, .tv-ui body { height:100%; min-height:0; overflow:hidden; -webkit-text-size-adjust:100%; }
+.tv-ui #app { height:100%; min-height:0; padding:24px 32px; }
+.tv-ui header { height:56px; margin:0; }
+.tv-ui .brand { font-size:30px; }
+.tv-ui #clock { font-size:17px; }
+.tv-ui .tv-layout, .tv-ui .tv-layout.schedule-view { display:flex; flex-direction:row; height:calc(100% - 56px); gap:0; }
+.tv-ui .tv-layout > aside { min-height:0; width:auto; padding:16px; border-radius:12px; }
+.tv-ui #leagueNav { flex:0 0 18%; max-height:none; margin-right:18px; overflow-y:auto; }
+.tv-ui #leagueButtons { display:block; }
+.tv-ui .league-button { width:100%; font-size:16px; padding:10px; margin:3px 0; }
+.tv-ui .schedule-area { flex:1 1 0%; min-width:0; min-height:0; overflow:hidden; }
+.tv-ui #sourcePanel { flex:0 0 25%; max-height:none; margin-left:18px; overflow:hidden; }
+.tv-ui .schedule-view #sourcePanel { display:none; }
+.tv-ui .featured-match { flex:0 0 auto; min-height:0; padding:18px; }
+.tv-ui .featured-match h1 { font-size:27px; white-space:normal; }
+.tv-ui .featured-match #status { font-size:15px; }
+.tv-ui #toolbar { flex:0 0 auto; height:auto; min-height:0; margin:12px 0; gap:0; overflow:visible; }
+.tv-ui #toolbar button { flex:0 1 auto; font-size:16px; padding:9px 12px; margin-right:8px; }
+.tv-ui #list { flex:1 1 0%; min-height:0; overflow-y:auto; padding-bottom:12px; }
+.tv-ui .league-games { display:flex; flex-wrap:wrap; }
+.tv-ui .match-card { width:calc(50% - 9px); min-height:80px; margin:0 18px 12px 0; padding:12px 14px; }
+.tv-ui .match-card:nth-child(even) { margin-right:0; }
+.tv-ui .card .meta { font-size:13px; }
+.tv-ui .card .title { font-size:18px; }
+.tv-ui .source { width:100%; min-height:0; margin:7px 0; font-size:15px; }
+.tv-ui #sourceList { max-height:none; min-height:0; overflow-y:auto; }
+.tv-ui .selected-match { padding:18px; }
+.tv-ui #playerbar { display:block; padding:12px 20px; }
+.tv-ui #playerTitle { display:block; max-width:100%; margin:0 0 8px; font-size:20px; }
+.tv-ui #playerbar button { display:inline-block; font-size:17px; margin:0 8px 5px 0; padding:8px 12px; }
+.tv-ui #playerStatus { font-size:14px; margin:4px 0 0; }
+.tv-ui #modal, .tv-ui #playerTouchGuard { top:0; right:0; bottom:0; left:0; }
+.tv-ui button:focus { outline:2px solid #64e6bc; box-shadow:none; }
+@media (max-height:800px) {
+  .tv-ui #app { padding:14px 20px; }
+  .tv-ui header { height:40px; }
+  .tv-ui .brand { font-size:24px; }
+  .tv-ui .tv-layout, .tv-ui .tv-layout.schedule-view { height:calc(100% - 40px); }
+  .tv-ui .tv-layout > aside { padding:10px; }
+  .tv-ui #leagueNav { margin-right:12px; }
+  .tv-ui #sourcePanel { margin-left:12px; }
+  .tv-ui .featured-match { padding:12px 14px; }
+  .tv-ui .featured-match h1 { font-size:23px; margin-bottom:5px; }
+  .tv-ui .featured-kicker { font-size:11px; margin-bottom:5px; }
+  .tv-ui .featured-match #status { font-size:13px; }
+  .tv-ui .league-button { font-size:14px; padding:8px; }
+  .tv-ui .league-heading { font-size:18px; padding:8px 10px; }
+  .tv-ui #toolbar { margin:8px 0; }
+  .tv-ui #toolbar button { font-size:14px; padding:7px 10px; }
+  .tv-ui .match-card { min-height:64px; padding:9px 11px; margin-bottom:8px; }
+  .tv-ui .card .meta { font-size:11px; margin-bottom:5px; }
+  .tv-ui .card .title { font-size:16px; }
+  .tv-ui .source { font-size:14px; padding:10px; }
+  .tv-ui .selected-match h2 { font-size:21px; }
+}
+@media (max-width:1100px) {
+  .tv-ui .match-card { width:100%; margin-right:0; }
+}
