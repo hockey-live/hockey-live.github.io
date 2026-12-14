@@ -389,6 +389,7 @@
         if (youtubePlayer) { youtubePlayer.destroy(); youtubePlayer = null; }
         soundButton.className = 'hidden';
         element('playback').className = 'hidden';
+        if (window.hockeyAnalyticsActivity) { window.hockeyAnalyticsActivity('player_close'); }
         element('app').className = '';
         restoreSourceFocus();
         if (cancelSource) { cancelSource(); cancelSource = null; }
@@ -571,6 +572,7 @@
         var token = generation;
         element('app').className = 'hidden';
         element('playback').className = window.tizen ? '' : 'msx-playback';
+        if (window.hockeyAnalyticsActivity) { window.hockeyAnalyticsActivity('player_open'); }
         element('webplayer').className = 'hidden';
         element('playerTitle').textContent = selectedGame.title + ' · ' + source.label;
         element('playerStatus').textContent = 'Подключение к источнику…';

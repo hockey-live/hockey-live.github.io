@@ -12,22 +12,54 @@
       for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r){return;}}
       k=e.createElement(t);a=e.getElementsByTagName(t)[0];k.async=1;k.src=r;a.parentNode.insertBefore(k,a);
     })(window,document,'script','https://mc.yandex.ru/metrika/tag.js?id=114851594','ym');
-    ym(114851594,'init',{ssr:true,clickmap:true,ecommerce:'dataLayer',referrer:document.referrer,url:location.origin+location.pathname,accurateTrackBounce:true,trackLinks:true});
-    // Metrika measures visit duration between events. Watching an embedded
-    // stream does not generate events in the parent page, so send a minute
-    // activity signal without adding page views or goal conversions.
-    // This measures visible app time, not verified video playback time.
+    var hockeyAnalyticsUrl = location.protocol + '//' + location.host + location.pathname;
+    // Send exactly one explicit entry hit, even in an embedded MSX browser.
+    ym(114851594,'init',{defer:true,clickmap:true,referrer:document.referrer,url:hockeyAnalyticsUrl,accurateTrackBounce:true,trackLinks:true});
+    ym(114851594,'hit',hockeyAnalyticsUrl,{title:document.title,referer:document.referrer});
+    // Distinct activity events extend the visit without inflating page views.
+    // Player-open time is not proof of playback in a cross-origin iframe.
     (function () {
       var pageActive = true;
-      window.addEventListener('pagehide', function () { pageActive = false; });
-      window.addEventListener('pageshow', function () { pageActive = true; });
-      window.setInterval(function () {
-        if (!pageActive || document.hidden || document.webkitHidden) { return; }
+      var visible = !document.hidden && !document.webkitHidden;
+      var last = Date.now(), activeMs = 0, playerMs = 0, sequence = 0;
+      var playerOpen = false;
+      function account() {
+        var now = Date.now();
+        if (pageActive && visible) {
+          var elapsed = Math.max(0, now - last);
+          activeMs += elapsed;
+          if (playerOpen) { playerMs += elapsed; }
+        }
+        last = now;
+      }
+      function signal(reason) {
+        account();
         var player = document.getElementById('playback');
+        playerOpen = !!(player && !/(^|\s)hidden(\s|$)/.test(player.className));
         ym(114851594,'params',{
-          hockey_live_activity: player && !/(^|\s)hidden(\s|$)/.test(player.className) ? 'player_open' : 'schedule_open'
+          hockey_live_activity: playerOpen ? 'player_open' : 'schedule_open',
+          hockey_live_event: reason,
+          hockey_live_sequence: ++sequence,
+          hockey_live_active_seconds: Math.floor(activeMs / 1000),
+          hockey_live_player_open_seconds: Math.floor(playerMs / 1000)
         });
-      }, 60000);
+      }
+      window.hockeyAnalyticsActivity = signal;
+      window.addEventListener('pagehide', function () { signal('leave'); pageActive = false; });
+      window.addEventListener('pageshow', function () {
+        last = Date.now(); pageActive = true;
+        visible = !document.hidden && !document.webkitHidden;
+        signal('show');
+      });
+      function visibilityChanged() {
+        signal('visibility');
+        visible = !document.hidden && !document.webkitHidden;
+      }
+      document.addEventListener('visibilitychange', visibilityChanged);
+      document.addEventListener('webkitvisibilitychange', visibilityChanged);
+      window.setInterval(function () {
+        if (pageActive && visible) { signal('heartbeat'); }
+      }, 30000);
     })();
   </script>
   <noscript><div><img src="https://mc.yandex.ru/watch/114851594" style="position:absolute;left:-9999px" alt=""></div></noscript>
