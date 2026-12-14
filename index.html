@@ -13,6 +13,22 @@
       k=e.createElement(t);a=e.getElementsByTagName(t)[0];k.async=1;k.src=r;a.parentNode.insertBefore(k,a);
     })(window,document,'script','https://mc.yandex.ru/metrika/tag.js?id=114851594','ym');
     ym(114851594,'init',{ssr:true,clickmap:true,ecommerce:'dataLayer',referrer:document.referrer,url:location.origin+location.pathname,accurateTrackBounce:true,trackLinks:true});
+    // Metrika measures visit duration between events. Watching an embedded
+    // stream does not generate events in the parent page, so send a minute
+    // activity signal without adding page views or goal conversions.
+    // This measures visible app time, not verified video playback time.
+    (function () {
+      var pageActive = true;
+      window.addEventListener('pagehide', function () { pageActive = false; });
+      window.addEventListener('pageshow', function () { pageActive = true; });
+      window.setInterval(function () {
+        if (!pageActive || document.hidden || document.webkitHidden) { return; }
+        var player = document.getElementById('playback');
+        ym(114851594,'params',{
+          hockey_live_activity: player && !/(^|\s)hidden(\s|$)/.test(player.className) ? 'player_open' : 'schedule_open'
+        });
+      }, 60000);
+    })();
   </script>
   <noscript><div><img src="https://mc.yandex.ru/watch/114851594" style="position:absolute;left:-9999px" alt=""></div></noscript>
   <script>
