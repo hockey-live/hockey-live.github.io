@@ -30,6 +30,7 @@
     }
     var allowReedstr = recognizedPhone();
     var phoneSourceTrial = allowReedstr && /(?:^|[?&])phone-test=1(?:&|$)/.test(window.location.search || '');
+    var phoneApprovedLabels = /^(?:mtchor|lovecdn|vidcdn)$/i;
     var phoneTrialLabels = /^(?:mtchor|lovecdn|kscope|vidcdn)$/i;
     function localTime(value) {
         var match = /^(\d{1,2}):(\d{2})$/.exec(clean(value));
@@ -211,6 +212,15 @@
         }
         throw new Error('В странице источника не найден поддерживаемый плеер. Выберите другой источник.');
     }
+    function prioritizeSourceGroups(sources) {
+        var russian = [], other = [], rest = [];
+        for (var index = 0; index < sources.length; index += 1) {
+            var source = sources[index];
+            var group = source.group || 'Other';
+            (group === 'Russian' ? russian : group === 'Other' ? other : rest).push(source);
+        }
+        return russian.concat(other, rest);
+    }
     function parseSchedule(html) {
         var doc = new DOMParser().parseFromString(html, 'text/html');
         if (!doc.querySelector('#gametable')) { throw new Error('Сайт не вернул расписание. Возможно, требуется проверка доступа или изменился формат.'); }
@@ -249,12 +259,13 @@
                     var identity = label + ' ' + detail + ' ' + url;
                     if (!allowReedstr && reedstrSource.test(identity)) { continue; }
                     var phoneTrial = phoneSourceTrial && phoneTrialLabels.test(label) && !/\bspguru\b/i.test(identity);
-                    if (trial || phoneTrial || !temporarilyDisabledSource.test(identity)) {
+                    var phoneApproved = allowReedstr && phoneApprovedLabels.test(label) && !/\bspguru\b/i.test(identity);
+                    if (trial || phoneTrial || phoneApproved || !temporarilyDisabledSource.test(identity)) {
                         sources.push({url:url, label:trial ? 'Matchora · тест MSX' : (phoneTrial ? label + ' · тест' : label), detail:detail, group:sourceGroup});
                     }
                 }
             }
-            games.push({title:clean(titleCell.textContent), time:clean(cells[0].textContent), league:league, leagueKey:leagueKey, sources:sources});
+            games.push({title:clean(titleCell.textContent), time:clean(cells[0].textContent), league:league, leagueKey:leagueKey, sources:prioritizeSourceGroups(sources)});
         }
         return games;
     }
