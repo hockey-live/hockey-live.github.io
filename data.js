@@ -29,6 +29,8 @@
         return /\bAndroid\b/i.test(ua) && /\bMobile\b/i.test(ua) && nav.maxTouchPoints > 0;
     }
     var allowReedstr = recognizedPhone();
+    var phoneSourceTrial = allowReedstr && /(?:^|[?&])phone-test=1(?:&|$)/.test(window.location.search || '');
+    var phoneTrialLabels = /^(?:mtchor|lovecdn|kscope|vidcdn)$/i;
     function localTime(value) {
         var match = /^(\d{1,2}):(\d{2})$/.exec(clean(value));
         if (!match) { return clean(value); }
@@ -246,8 +248,9 @@
                     var trial = khlTrialSource(league, label, url);
                     var identity = label + ' ' + detail + ' ' + url;
                     if (!allowReedstr && reedstrSource.test(identity)) { continue; }
-                    if (trial || !temporarilyDisabledSource.test(identity)) {
-                        sources.push({url:url, label:trial ? 'Matchora · тест MSX' : label, detail:detail, group:sourceGroup});
+                    var phoneTrial = phoneSourceTrial && phoneTrialLabels.test(label) && !/\bspguru\b/i.test(identity);
+                    if (trial || phoneTrial || !temporarilyDisabledSource.test(identity)) {
+                        sources.push({url:url, label:trial ? 'Matchora · тест MSX' : (phoneTrial ? label + ' · тест' : label), detail:detail, group:sourceGroup});
                     }
                 }
             }
