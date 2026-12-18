@@ -14,6 +14,7 @@
     function load() {
         try { var saved = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(saved)) entries = saved; } catch (e) { error = 'Не удалось прочитать список приложений.'; }
         entries = entries.map(function (entry) {
+            if (entry.action === 'link:https://hockey-live.github.io/index.html?khl-test=matchora') delete entry.image;
             var fork = forkEntry(String(entry.action || '').replace(/^link:(?:replace:)?/, ''));
             if (fork) { entry.name=fork.name; entry.image=fork.image; }
             return entry;
@@ -75,9 +76,9 @@
         ]}]};
     }
     function keyboard() {
-        var chars='abcdefghijklmnopqrstuvwxyz0123456789.-:/', items=[], i;
+        var chars='1234567890qwertyuiopasdfghjkl.zxcvbnm-:/', items=[], i;
         for (i=0;i<chars.length;i++) {
-            var button=item(i%10,Math.floor(i/10),1,1,chars.charAt(i),'interaction:commit',{op:'char',value:chars.charAt(i)});
+            var button=item(1+i%10,Math.floor(i/10),1,1,chars.charAt(i),'interaction:commit',{op:'char',value:chars.charAt(i)});
             if (/^[a-z0-9]$/.test(chars.charAt(i))) button.key=chars.charAt(i);
             else if (chars.charAt(i)==='.') button.key='period|decimal';
             else if (chars.charAt(i)==='-') button.key='dash|subtract';
@@ -88,6 +89,7 @@
         var erase=item(3,4,3,1,'Стереть','interaction:commit',{op:'backspace'}); erase.key='delete'; items.push(erase);
         items.push(item(6,4,3,1,'Отмена','interaction:commit',{op:'cancel'}));
         items.push(item(9,4,3,1,'Добавить','interaction:commit',{op:'submit'}));
+        items.push(item(0,5,12,1,'Добавить тест КХЛ','interaction:commit',{op:'khl-test'}));
         return {type:'pages',cache:false,headline: error || ('Адрес: ' + (input || 'введите домен')),pages:[{items:items}]};
     }
     function refresh() { TVXInteractionPlugin.executeAction('reload:content'); }
@@ -100,7 +102,7 @@
     function add() {
         var domain = input.trim().toLowerCase();
         if (domain === 'khl') {
-            var trial = {name:'KHL test',action:'link:https://hockey-live.github.io/index.html?khl-test=matchora',image:ICON};
+            var trial = {name:'KHL test',action:'link:https://hockey-live.github.io/index.html?khl-test=matchora'};
             for (var i=0; i<entries.length; i++) {
                 if (entries[i].action === trial.action) {
                     input=''; error=''; mode='home';
@@ -157,6 +159,7 @@
             else if(d.op==='secure'){secure=!secure;error='';}
             else if(d.op==='cancel'){mode='home';input='';error='';TVXInteractionPlugin.executeAction(request('init'));return;}
             else if(d.op==='remove' && d.index>=0 && d.index<entries.length){var removed=entries.splice(d.index,1);if(!save())entries.splice(d.index,0,removed[0]);TVXInteractionPlugin.executeAction(request('manage'));return;}
+            else if(d.op==='khl-test'){input='khl';add();return;}
             else if(d.op==='submit'){add();return;}
             refresh();
         };
