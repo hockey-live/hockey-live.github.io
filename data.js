@@ -17,7 +17,7 @@
     // Checked: lovecdn, kscope, and vidcdn play video without sound; hidden pending investigation.
     // Not checked yet (no available broadcasts): asiria, rutube; try again next time.
     // Other providers below were previously blocked after playback failures.
-    var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|plytvme|alieztv|mtchor|sportpl|fluidtv|tvkaista|ddlive|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm)(?:$|[^a-z0-9])/i;
+    var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|plytvme|alieztv|mtchor|sportpl|fluidtv|tvkaista|ddlive|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm|reedstr)(?:$|[^a-z0-9])/i;
     function localTime(value) {
         var match = /^(\d{1,2}):(\d{2})$/.exec(clean(value));
         if (!match) { return clean(value); }
