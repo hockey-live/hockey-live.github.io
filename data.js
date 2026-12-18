@@ -17,7 +17,18 @@
     // Checked: lovecdn, kscope, and vidcdn play video without sound; hidden pending investigation.
     // Not checked yet (no available broadcasts): asiria, rutube; try again next time.
     // Other providers below were previously blocked after playback failures.
-    var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|plytvme|alieztv|mtchor|sportpl|fluidtv|tvkaista|ddlive|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm|reedstr)(?:$|[^a-z0-9])/i;
+    var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|plytvme|alieztv|mtchor|sportpl|fluidtv|tvkaista|ddlive|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm|spguru)(?:$|[^a-z0-9])/i;
+    var reedstrSource = /(?:^|[^a-z0-9])reedstr(?:$|[^a-z0-9])/i;
+    function recognizedPhone() {
+        var nav = window.navigator || {};
+        var ua = nav.userAgent || '';
+        if (window.tizen || /tizen|smart[- ]?tv|android[ -]?tv|google[ -]?tv|web[o0]s|netcast|hbbtv|bravia|crkey|shield android tv|\bAFT[A-Z0-9]+\b/i.test(ua)) {
+            return false;
+        }
+        if (/\biPhone\b/i.test(ua)) { return true; }
+        return /\bAndroid\b/i.test(ua) && /\bMobile\b/i.test(ua) && nav.maxTouchPoints > 0;
+    }
+    var allowReedstr = recognizedPhone();
     function localTime(value) {
         var match = /^(\d{1,2}):(\d{2})$/.exec(clean(value));
         if (!match) { return clean(value); }
@@ -233,7 +244,9 @@
                     var label = clean(linkNode.textContent);
                     var detail = clean(linkNode.getAttribute('title'));
                     var trial = khlTrialSource(league, label, url);
-                    if (trial || !temporarilyDisabledSource.test(label + ' ' + detail + ' ' + url)) {
+                    var identity = label + ' ' + detail + ' ' + url;
+                    if (!allowReedstr && reedstrSource.test(identity)) { continue; }
+                    if (trial || !temporarilyDisabledSource.test(identity)) {
                         sources.push({url:url, label:trial ? 'Matchora · тест MSX' : label, detail:detail, group:sourceGroup});
                     }
                 }
