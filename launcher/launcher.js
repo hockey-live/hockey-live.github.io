@@ -89,7 +89,8 @@
         var erase=item(3,4,3,1,'Стереть','interaction:commit',{op:'backspace'}); erase.key='delete'; items.push(erase);
         items.push(item(6,4,3,1,'Отмена','interaction:commit',{op:'cancel'}));
         items.push(item(9,4,3,1,'Добавить','interaction:commit',{op:'submit'}));
-        items.push(item(0,5,12,1,'Добавить тест КХЛ','interaction:commit',{op:'khl-test'}));
+        items.push(item(0,5,6,1,'Добавить тест КХЛ','interaction:commit',{op:'khl-test'}));
+        items.push(item(6,5,6,1,'Добавить ТНВ','interaction:commit',{op:'tnv-test'}));
         return {type:'pages',cache:false,headline: error || ('Адрес: ' + (input || 'введите домен')),pages:[{items:items}]};
     }
     function refresh() { TVXInteractionPlugin.executeAction('reload:content'); }
@@ -99,17 +100,24 @@
         input=''; error=''; mode='home';
         TVXInteractionPlugin.executeAction(request('init'));
     }
+    function addOnce(entry) {
+        for (var i=0; i<entries.length; i++) {
+            if (entries[i].action === entry.action) {
+                input=''; error=''; mode='home';
+                TVXInteractionPlugin.executeAction(request('init')); return;
+            }
+        }
+        storeEntry(entry);
+    }
+    function addTnvTrial() {
+        // Public HLS linked by the broadcaster on https://tnv.ru/online/?ID=3609.
+        addOnce({name:'ТНВ · тест',action:'video:https://user91229.clients-cdnnow.ru/hls/user91229_1.m3u8'});
+    }
     function add() {
         var domain = input.trim().toLowerCase();
+        if (domain === 'tnv') { addTnvTrial(); return; }
         if (domain === 'khl') {
-            var trial = {name:'KHL test',action:'link:https://hockey-live.github.io/index.html?khl-test=matchora'};
-            for (var i=0; i<entries.length; i++) {
-                if (entries[i].action === trial.action) {
-                    input=''; error=''; mode='home';
-                    TVXInteractionPlugin.executeAction(request('init')); return;
-                }
-            }
-            storeEntry(trial); return;
+            addOnce({name:'KHL test',action:'link:https://hockey-live.github.io/index.html?khl-test=matchora'}); return;
         }
         if (!/^(?:https?:\/\/)?[a-z0-9.-]+(?::[0-9]+)?(?:\/[a-z0-9._\/-]*)?$/.test(domain)) { error='Введите корректный адрес'; refresh(); return; }
         var url = /^https?:\/\//.test(domain) ? domain : (secure ? 'https://' : 'http://') + domain;
@@ -160,6 +168,7 @@
             else if(d.op==='cancel'){mode='home';input='';error='';TVXInteractionPlugin.executeAction(request('init'));return;}
             else if(d.op==='remove' && d.index>=0 && d.index<entries.length){var removed=entries.splice(d.index,1);if(!save())entries.splice(d.index,0,removed[0]);TVXInteractionPlugin.executeAction(request('manage'));return;}
             else if(d.op==='khl-test'){input='khl';add();return;}
+            else if(d.op==='tnv-test'){addTnvTrial();return;}
             else if(d.op==='submit'){add();return;}
             refresh();
         };
