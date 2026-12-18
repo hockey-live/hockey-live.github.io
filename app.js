@@ -21,6 +21,9 @@
     var lastSelectedGame = null;
     var cancelSource;
     var embeddedFocusTimer;
+    var playerInputTimer;
+    var playerInput = false;
+    var normalToggleLabel = element('togglePlayer').textContent;
     var lastBackAt = 0;
     var playerMenuOpened = false;
     var playerMenuHiddenManually = false;
@@ -102,9 +105,30 @@
         }
     }
     function keepPlaybackFocus() {
-        if (playing && embeddedSoundActive && document.activeElement === element('webplayer')) {
+        if (playing && embeddedSoundActive && !playerInput && document.activeElement === element('webplayer')) {
             element('hidePlayerMenu').focus();
         }
+    }
+    function exitPlayerInput(restore) {
+        clearTimeout(playerInputTimer);
+        if (!playerInput) { return; }
+        playerInput = false;
+        if (restore && playing) {
+            showPlayerBar(true);
+            element('togglePlayer').focus();
+        }
+    }
+    function enterPlayerInput() {
+        var frame = element('webplayer');
+        if (!playing || !embeddedSoundActive || playerInput || frame.className === 'hidden') { return; }
+        playerInput = true;
+        clearInterval(embeddedAutoSoundTimer);
+        clearTimeout(wcasterAutoSoundTimer);
+        hidePlayerBar(false);
+        element('playerTouchGuard').className = 'hidden';
+        playerInputTimer = setTimeout(function () { exitPlayerInput(true); }, 15000);
+        try { if (frame.contentWindow) { frame.contentWindow.focus(); } } catch (error) {}
+        try { frame.focus(); } catch (error) {}
     }
     function enableNativeAudio() {
         if (!window.webapis || !webapis.avplay) { return; }
@@ -356,6 +380,7 @@
         playerMenuOpened = false;
     }
     function showPlayerBar(force) {
+        if (playerInput) { return; }
         if (playerMenuHiddenManually && force !== true) { return; }
         if (force === true) { playerMenuHiddenManually = false; }
         element('playerbar').className = '';
@@ -370,6 +395,8 @@
     function stop() {
         generation += 1; playing = false; clearTimeout(hideTimer);
         clearInterval(embeddedFocusTimer);
+        exitPlayerInput(false);
+        element('togglePlayer').textContent = normalToggleLabel;
         wcasterActive = false;
         embeddedSoundActive = false;
         clearTimeout(wcasterAutoSoundTimer);
@@ -420,10 +447,12 @@
         if (isVK) { url = HockeyVK.prepare(url); }
         var isWcaster = /webcaster\.pro\/iframe\/feed\/start\//i.test(url);
         wcasterActive = isWcaster;
+        if (!isVK) { element('togglePlayer').textContent = "Пуск в плеере"; }
         element('webplayer').className = '';
         element('webplayer').style.cssText = '';
         element('webplayer').src = url;
         element('webplayer').onload = function () {
+            if (playerInput) { return; }
             tryEmbeddedSound();
             clearInterval(embeddedAutoSoundTimer);
             var soundAttempts = 0;
@@ -461,6 +490,8 @@
         showPlayerBar();
     }
     function playerError(message) {
+        exitPlayerInput(false);
+        element('togglePlayer').textContent = normalToggleLabel;
         element('webplayer').src = 'about:blank';
         element('webplayer').className = 'hidden';
         element('playerStatus').textContent = message;
@@ -577,9 +608,7 @@
         }
         if (!nativePlayer) {
             if (embeddedSoundActive) {
-                tryEmbeddedSound();
-                element('playerStatus').textContent = 'Команда запуска и включения звука отправлена в плеер.';
-                showPlayerBar();
+                enterPlayerInput();
                 return;
             }
             element('playerStatus').textContent = 'Этот источник использует собственный плеер. Play/Pause приложения доступен только для прямых потоков.';
@@ -612,6 +641,7 @@
         lastBackAt = now;
         if (element('modal').className !== 'hidden') { dismiss(); return; }
         if (playing) {
+            if (playerInput) { exitPlayerInput(true); return; }
             returnToSources();
             return;
         }
@@ -811,6 +841,7 @@
             if (!event.repeat) { back(); }
             return;
         }
+        if (playerInput) { return; }
         if (playing && element('playerbar').className === 'dim' && (key === 13 || (key >= 37 && key <= 40))) {
             event.preventDefault();
             playerMenuOpened = true;
