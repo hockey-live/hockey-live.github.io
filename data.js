@@ -5,6 +5,7 @@
     var githubPages = /(^|\.)github\.io$/i.test(window.location.hostname);
     var googleSchedule = 'https://script.google.com/macros/s/AKfycbzw-28vq5iRmMn-6Kv-70lz4mqya6H_JFJIxfyEOouVmWiF6W2h814w63rx9NaI48Do/exec';
     var scheduleRequestId = 0;
+    var khlTrial = /(?:^|[?&])khl-test=matchora(?:&|$)/.test(window.location.search || '');
     function clean(value) { return (value || '').replace(/\s+/g, ' ').trim(); }
     function sourceGroupLabel(value) {
         var group = clean(value).replace(/:$/, '');
@@ -101,6 +102,11 @@
         var target = absolute(channel, base);
         if (!target || new RegExp(String.fromCharCode(94,104,116,116,112,115,63,58,92,47,92,47,40,119,119,119,92,46,41,63,111,110,104,111,99,107,101,121,92,46,116,118,40,63,58,91,47,58,93,124,36,41),"i").test(target)) { return null; }
         return {type:/\.(m3u8|mp4|mpd)(\?|$)/i.test(target) ? 'direct' : 'embedded', url:target};
+    }
+    function khlTrialSource(league, label, url) {
+        if (!khlTrial || !/^(?:KHL|КХЛ)$/i.test(league) || !/^mtchor$/i.test(label)) { return false; }
+        var target = playerFromLink(url);
+        return !!target && target.type === 'embedded' && /^https:\/\/matchora\.st\/embed\/channel\/\d+\/?$/i.test(target.url);
     }
     function hasDirectAdapter(url) {
         return /^https:\/\/(?:wikisport\.info|xstream\.st|matchora\.to)\//i.test(url);
@@ -209,6 +215,7 @@
             var leagueKey = leagueSections.indexOf(section);
             if (leagueKey < 0) { leagueKey = leagueSections.length; leagueSections.push(section); }
             var leagueNode = section.querySelector('tr:not(.game) b');
+            var league = leagueNode ? clean(leagueNode.textContent) : 'Хоккей';
             var linksBox = row.querySelector('.gamelinks');
             var sources = [];
             var sourceGroup = 'Other';
@@ -225,12 +232,13 @@
                 if (url && (url.indexOf(base) === 0 || /^https:\/\/sportplus\.watch\/hockey\//i.test(url))) {
                     var label = clean(linkNode.textContent);
                     var detail = clean(linkNode.getAttribute('title'));
-                    if (!temporarilyDisabledSource.test(label + ' ' + detail + ' ' + url)) {
-                        sources.push({url:url, label:label, detail:detail, group:sourceGroup});
+                    var trial = khlTrialSource(league, label, url);
+                    if (trial || !temporarilyDisabledSource.test(label + ' ' + detail + ' ' + url)) {
+                        sources.push({url:url, label:trial ? 'Matchora · тест MSX' : label, detail:detail, group:sourceGroup});
                     }
                 }
             }
-            games.push({title:clean(titleCell.textContent), time:clean(cells[0].textContent), league:leagueNode ? clean(leagueNode.textContent) : 'Хоккей', leagueKey:leagueKey, sources:sources});
+            games.push({title:clean(titleCell.textContent), time:clean(cells[0].textContent), league:league, leagueKey:leagueKey, sources:sources});
         }
         return games;
     }
@@ -370,5 +378,5 @@
             if (downloadId !== undefined) { try { tizen.download.cancel(downloadId); } catch (error) {} }
         };
     }
-    root.HockeyData = {base:base, absolute:absolute, parseSchedule:parseSchedule, localTime:localTime, timezoneLabel:timezoneLabel, downloadText:downloadText, decodeSchedule:decodeSchedule, resolvePlayer:resolvePlayer, playerFromLink:playerFromLink, hasDirectAdapter:hasDirectAdapter, resolveProvider:resolveProvider, prepareWcaster:prepareWcaster};
+    root.HockeyData = {base:base, absolute:absolute, parseSchedule:parseSchedule, localTime:localTime, timezoneLabel:timezoneLabel, downloadText:downloadText, decodeSchedule:decodeSchedule, resolvePlayer:resolvePlayer, playerFromLink:playerFromLink, hasDirectAdapter:hasDirectAdapter, khlTrialSource:khlTrialSource, resolveProvider:resolveProvider, prepareWcaster:prepareWcaster};
 }(window));
