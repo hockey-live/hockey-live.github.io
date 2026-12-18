@@ -881,18 +881,6 @@
     if (window.tizen && tizen.tvinputdevice) {
         ['MediaPlayPause', 'MediaPlay', 'MediaPause'].forEach(function (key) { try { tizen.tvinputdevice.registerKey(key); } catch (error) {} });
     }
-    function setupPhoneTrial() {
-        if (!HockeyData.isPhone) { return; }
-        var button = element('phoneTrial');
-        var active = HockeyData.phoneSourceTrial;
-        button.className = '';
-        button.setAttribute('aria-pressed', active ? 'true' : 'false');
-        if (active) { button.textContent = '\u0422\u0435\u0441\u0442: \u0432\u043a\u043b'; }
-        button.onclick = function () {
-            window.location.replace(active ? 'index.html' : 'index.html?phone-test=1');
-        };
-    }
-    setupPhoneTrial();
     function clock() { var now = new Date(); element('clock').textContent = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + ' · ' + uiVersion; }
     clock(); setInterval(clock, 30000);
     element('refresh').focus(); load();
