@@ -6,6 +6,7 @@
     var ICON = 'https://hockey-live.github.io/launcher-icon.png';
     var ASSETS = 'https://hockey-live.github.io/launcher/';
     var entries = [], input = '', mode = 'home', error = '', secure = true;
+    function request(id) { return 'content:request:interaction:' + id + '@' + ASSETS + 'plugin.html'; }
     function forkEntry(url) {
         if (!/^https?:\/\/browser\.appinfo\.su(?:\/|$)/i.test(url)) return null;
         return {name:'ForkPlayer Beta',action:'link:' + url,image:ASSETS + 'forkplayer.svg?v=2'};
@@ -34,8 +35,8 @@
         var pages = [], all = defaults.concat(entries.filter(function (entry) {
             return !/^link:(?:replace:)?https?:\/\/(?:browser\.appinfo\.su|lampa\.mx)\/?$/i.test(entry.action);
         })), i, p, j, e, tile;
-        all.push({name:'Добавить',action:'content:request:interaction:keyboard',utility:'add'});
-        if (entries.length) all.push({name:'Управление',action:'content:request:interaction:manage',utility:'manage'});
+        all.push({name:'Добавить',action:request('keyboard'),utility:'add'});
+        if (entries.length) all.push({name:'Управление',action:request('manage'),utility:'manage'});
         for (i = 0; i < all.length; i += 8) {
             p = {items:[]};
             for (j = i; j < Math.min(i + 8, all.length); j++) {
@@ -57,19 +58,19 @@
         for(i=0;i<entries.length;i+=5){
             p={items:[]};
             for(j=i;j<Math.min(i+5,entries.length);j++){
-                var row=item(0,j-i,12,1,entries[j].name,'content:request:interaction:remove-'+j,null);
+                var row=item(0,j-i,12,1,entries[j].name,request('remove-'+j),null);
                 row.type='control';row.extensionLabel='Удалить';row.separation=0.75;
                 p.items.push(row);
             }
-            p.items.push(item(0,5,12,1,'Назад к приложениям','content:request:interaction:init',null));pages.push(p);
+            p.items.push(item(0,5,12,1,'Назад к приложениям',request('init'),null));pages.push(p);
         }
-        if(!pages.length) pages.push({items:[item(0,0,12,1,'Назад к приложениям','content:request:interaction:init',null)]});
+        if(!pages.length) pages.push({items:[item(0,0,12,1,'Назад к приложениям',request('init'),null)]});
         return {type:'pages',cache:false,headline:'Управление приложениями',pages:pages};
     }
     function confirmRemove(index) {
         if(index<0 || index>=entries.length) return manage();
         return {type:'pages',cache:false,headline:'Удалить «'+entries[index].name+'» из меню?',pages:[{items:[
-            item(0,2,6,1,'Отмена','content:request:interaction:manage',null),
+            item(0,2,6,1,'Отмена',request('manage'),null),
             item(6,2,6,1,'Удалить','interaction:commit',{op:'remove',index:index})
         ]}]};
     }
@@ -94,7 +95,7 @@
         entries.push(entry);
         if (!save()) { entries.pop(); refresh(); return; }
         input=''; error=''; mode='home';
-        TVXInteractionPlugin.executeAction('content:request:interaction:init');
+        TVXInteractionPlugin.executeAction(request('init'));
     }
     function add() {
         var domain = input.trim().toLowerCase();
@@ -103,7 +104,7 @@
             for (var i=0; i<entries.length; i++) {
                 if (entries[i].action === trial.action) {
                     input=''; error=''; mode='home';
-                    TVXInteractionPlugin.executeAction('content:request:interaction:init'); return;
+                    TVXInteractionPlugin.executeAction(request('init')); return;
                 }
             }
             storeEntry(trial); return;
@@ -154,8 +155,8 @@
             else if(d.op==='char'){if(input.length<180)input+=d.value;error='';}
             else if(d.op==='backspace'){input=input.slice(0,-1);error='';}
             else if(d.op==='secure'){secure=!secure;error='';}
-            else if(d.op==='cancel'){mode='home';input='';error='';TVXInteractionPlugin.executeAction('content:request:interaction:init');return;}
-            else if(d.op==='remove' && d.index>=0 && d.index<entries.length){var removed=entries.splice(d.index,1);if(!save())entries.splice(d.index,0,removed[0]);TVXInteractionPlugin.executeAction('content:request:interaction:manage');return;}
+            else if(d.op==='cancel'){mode='home';input='';error='';TVXInteractionPlugin.executeAction(request('init'));return;}
+            else if(d.op==='remove' && d.index>=0 && d.index<entries.length){var removed=entries.splice(d.index,1);if(!save())entries.splice(d.index,0,removed[0]);TVXInteractionPlugin.executeAction(request('manage'));return;}
             else if(d.op==='submit'){add();return;}
             refresh();
         };
