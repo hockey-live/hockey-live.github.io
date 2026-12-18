@@ -20,8 +20,7 @@
     var lastMatchFocus = null;
     var lastSelectedGame = null;
     var cancelSource;
-    var focusTimer;
-    var youtubeFocusTimer;
+    var embeddedFocusTimer;
     var lastBackAt = 0;
     var playerMenuOpened = false;
     var playerMenuHiddenManually = false;
@@ -29,7 +28,6 @@
     var wcasterActive = false;
     var wcasterAutoSoundTimer;
     var embeddedSoundActive = false;
-    var embeddedFocusMode = false;
     var vkPlayer;
     var youtubePlayer;
     var soundButton = document.createElement('button');
@@ -103,14 +101,10 @@
             try { frame.contentWindow.postMessage(messages[index], '*'); } catch (error) {}
         }
     }
-    function focusEmbeddedPlayer() {
-        var frame = element('webplayer');
-        if (!frame) { return; }
-        // On some TV WebKit versions focusing the iframe element alone keeps
-        // key events in the parent document. Focusing its browsing context as
-        // well gives the provider player a chance to receive remote input.
-        try { if (frame.contentWindow) { frame.contentWindow.focus(); } } catch (error) {}
-        try { frame.focus(); } catch (error) {}
+    function keepPlaybackFocus() {
+        if (playing && embeddedSoundActive && document.activeElement === element('webplayer')) {
+            element('hidePlayerMenu').focus();
+        }
     }
     function enableNativeAudio() {
         if (!window.webapis || !webapis.avplay) { return; }
@@ -358,14 +352,14 @@
         clearTimeout(hideTimer);
         if (manual) { playerMenuHiddenManually = true; }
         element('playerbar').className = 'dim';
-        element('playerTouchGuard').className = window.tizen ? 'hidden' : '';
+        element('playerTouchGuard').className = '';
         playerMenuOpened = false;
     }
     function showPlayerBar(force) {
         if (playerMenuHiddenManually && force !== true) { return; }
         if (force === true) { playerMenuHiddenManually = false; }
         element('playerbar').className = '';
-        element('playerTouchGuard').className = window.tizen ? 'hidden' : '';
+        element('playerTouchGuard').className = '';
         clearTimeout(hideTimer);
         hideTimer = setTimeout(function () {
             if (playing) {
@@ -375,9 +369,7 @@
     }
     function stop() {
         generation += 1; playing = false; clearTimeout(hideTimer);
-        clearInterval(focusTimer);
-        clearInterval(youtubeFocusTimer);
-        embeddedFocusMode = false;
+        clearInterval(embeddedFocusTimer);
         wcasterActive = false;
         embeddedSoundActive = false;
         clearTimeout(wcasterAutoSoundTimer);
@@ -410,6 +402,8 @@
     function embedded(url) {
         nativePlayer = false;
         embeddedSoundActive = true;
+        clearInterval(embeddedFocusTimer);
+        embeddedFocusTimer = setInterval(keepPlaybackFocus, 250);
         var youtube = HockeyYouTube.parse(url);
         if (youtube) {
             showPlayerBar();
@@ -419,16 +413,7 @@
             soundButton.className = '';
             try { youtubePlayer = HockeyYouTube.connect(element('webplayer'), youtube, back); }
             catch (error) { playerError(error.message); }
-            // YouTube is intentionally controlled through the host buttons;
-            // never leave the TV remote focused inside the cross-origin iframe.
-            element('hidePlayerMenu').focus();
-            clearInterval(youtubeFocusTimer);
-            youtubeFocusTimer = setInterval(function () {
-                if (!playing || !youtubePlayer) { return; }
-                if (!element('playerbar').contains(document.activeElement)) {
-                    element('hidePlayerMenu').focus();
-                }
-            }, 350);
+            keepPlaybackFocus();
             return;
         }
         var isVK = HockeyVK.isVK(url);
@@ -461,18 +446,7 @@
                     } catch (error) {}
                 }, 3000);
             }
-            if (playing && !playerMenuHiddenManually) { element('hidePlayerMenu').focus(); }
-            // Let the TV remote control the provider's own player. The
-            // system Back event below returns control to our application.
-            if (!youtube && !isVK && playing && window.tizen) {
-                embeddedFocusMode = true;
-                element('playerStatus').textContent = 'Фокус передан плееру. Назад — вернуться в приложение.';
-                setTimeout(function () {
-                    if (playing && embeddedFocusMode) {
-                        focusEmbeddedPlayer();
-                    }
-                }, 500);
-            }
+            keepPlaybackFocus();
         };
         if (isVK) {
             soundButton.className = '';
@@ -864,13 +838,9 @@
             });
         } catch (error) {}
     }
-    // Third-party frames must not keep the remote focus on non-Tizen TVs.
+    // A provider can focus itself without a key press. Keep the remote on the app.
     window.addEventListener('blur', function () {
-        setTimeout(function () {
-            if (playing && !window.tizen && document.activeElement === element('webplayer')) {
-                element('hidePlayerMenu').focus();
-            }
-        }, 0);
+        setTimeout(keepPlaybackFocus, 0);
     });
     document.addEventListener('focusin', function (event) {
         if (event.target && event.target.gameRef) { lastMatchFocus = event.target; }
