@@ -98,6 +98,16 @@
     }
     function add() {
         var domain = input.trim().toLowerCase();
+        if (domain === 'khl') {
+            var trial = {name:'KHL test',action:'link:https://hockey-live.github.io/index.html?khl-test=matchora',image:ICON};
+            for (var i=0; i<entries.length; i++) {
+                if (entries[i].action === trial.action) {
+                    input=''; error=''; mode='home';
+                    TVXInteractionPlugin.executeAction('content:request:interaction:init'); return;
+                }
+            }
+            storeEntry(trial); return;
+        }
         if (!/^(?:https?:\/\/)?[a-z0-9.-]+(?::[0-9]+)?(?:\/[a-z0-9._\/-]*)?$/.test(domain)) { error='Введите корректный адрес'; refresh(); return; }
         var url = /^https?:\/\//.test(domain) ? domain : (secure ? 'https://' : 'http://') + domain;
         var fork = forkEntry(url);
