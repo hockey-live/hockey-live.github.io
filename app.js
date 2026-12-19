@@ -199,6 +199,8 @@
     function element(identifier) { return document.getElementById(identifier); }
     function status(text) { element('status').textContent = text; }
     var modalConfirmAction = null;
+    var remoteDiagnostic = null;
+    var remoteDiagnosticOffered = false;
     function showModal(title, text, canExit, confirmAction, useExitLabels) {
         modalConfirmAction = confirmAction || null;
         savedFocus = document.activeElement;
@@ -212,6 +214,8 @@
         element('dismiss').focus();
     }
     function dismiss() {
+        remoteDiagnostic = null;
+        remoteDiagnosticOffered = false;
         modalConfirmAction = null;
         element('modal').className = 'hidden';
         syncAndroidMsxHistory();
@@ -1036,9 +1040,35 @@
         if (HockeyData.isTelevision) { element('filter').focus(); }
         else { focusFirst(); }
     };
-    element('help').onclick = function () { showModal('Контакты / Contact', 'Вопросы, ошибки, предложения и реклама:\nQuestions, bug reports, feedback and advertising:\n\nhockeylive.app@gmail.com'); };
+    function updateRemoteDiagnostic() {
+        element('modalText').textContent = 'Нажмите стрелку, затем один раз «Назад». Записи остаются только на экране.\n\n' +
+            'Запуск из MSX: ' + (launchedFromMsxAndroid() ? 'да' : 'нет') + '; история: ' + (window.history ? window.history.length : 'нет') + '\n' +
+            (remoteDiagnostic.length ? remoteDiagnostic.join(' | ') : 'Нет событий пульта');
+    }
+    function recordRemoteDiagnostic(label) {
+        remoteDiagnostic.push(label);
+        if (remoteDiagnostic.length > 8) { remoteDiagnostic.shift(); }
+        updateRemoteDiagnostic();
+    }
+    element('help').onclick = function () {
+        showModal('Контакты / Contact', 'Вопросы, ошибки, предложения и реклама:\nQuestions, bug reports, feedback and advertising:\n\nhockeylive.app@gmail.com');
+        remoteDiagnosticOffered = HockeyData.isAndroidRemote || launchedFromMsxAndroid();
+        if (remoteDiagnosticOffered) {
+            element('exit').textContent = 'Проверка пульта';
+            element('exit').className = '';
+        }
+    };
     element('dismiss').onclick = dismiss;
     element('exit').onclick = function () {
+        if (remoteDiagnosticOffered) {
+            remoteDiagnosticOffered = false;
+            remoteDiagnostic = [];
+            element('modalTitle').textContent = 'Диагностика пульта';
+            element('exit').className = 'hidden';
+            updateRemoteDiagnostic();
+            element('dismiss').focus();
+            return;
+        }
         if (modalConfirmAction) {
             var action = modalConfirmAction;
             dismiss();
@@ -1114,6 +1144,11 @@
         } catch (error) { return; }
         window.addEventListener('popstate', function (event) {
             var target = event.state && event.state.hockeyLiveAndroid;
+            if (remoteDiagnostic && typeof target === 'number') {
+                recordRemoteDiagnostic('history ' + target);
+                try { window.history.pushState({hockeyLiveAndroid:androidScreenDepth()}, ''); } catch (error) {}
+                return;
+            }
             if (typeof target !== 'number') { return; }
             androidHistoryDepth = target;
             androidHistoryTarget = null;
@@ -1174,6 +1209,15 @@
         return key === 10009 || key === 461 || key === 27 || key === 8 || (key === 88 && launchedFromMsxAndroid() && HockeyData.isAndroidRemote) || event.key === 'BrowserBack' || event.key === 'GoBack' ||
             ((HockeyData.isAndroid || HockeyData.isAndroidRemote) && (key === 4 || key === 166 || /^(?:Back|Escape|NavigateBack)$/.test(event.key || '')));
     }
+    function handleRemoteDiagnosticEvent(event, phase) {
+        if (!remoteDiagnostic) { return false; }
+        var code = event.keyCode || event.which || 0;
+        var backLabel = /^(?:Back|Escape|BrowserBack|GoBack|NavigateBack)$/.test(event.key || '') ? '/' + event.key : '';
+        recordRemoteDiagnostic(phase + ' ' + code + backLabel + (event.target === window ? ' (window)' : ''));
+        if (code === 13) { return false; }
+        event.preventDefault(); event.stopPropagation();
+        return true;
+    }
     function handleBackKeyDown(event) {
         if (HockeyData.isAndroidRemote || launchedFromMsxAndroid()) { lastAndroidBackDown = Date.now(); }
         if (androidMsxRootBack()) { exitAndroidMsxFromKey(event); return; }
@@ -1181,6 +1225,7 @@
         if (!event.repeat) { back(); }
     }
     window.addEventListener('keydown', function (event) {
+        if (handleRemoteDiagnosticEvent(event, 'down')) { return; }
         if (launchedFromMsxAndroid() && event.target === window && isBackKey(event, event.keyCode || event.which)) { handleBackKeyDown(event); }
     }, true);
     document.addEventListener('keydown', function (event) {
@@ -1208,7 +1253,10 @@
         back();
     }
     document.addEventListener('keyup', handleAndroidBackKeyUp, true);
-    window.addEventListener('keyup', function (event) { if (event.target === window) { handleAndroidBackKeyUp(event); } }, true);
+    window.addEventListener('keyup', function (event) {
+        if (handleRemoteDiagnosticEvent(event, 'up')) { return; }
+        if (event.target === window) { handleAndroidBackKeyUp(event); }
+    }, true);
     // webOS may use history.back() instead of sending a key to the page.
     if (/webos|web0s|netcast/i.test(navigator.userAgent) && window.history && history.pushState) {
         try {
