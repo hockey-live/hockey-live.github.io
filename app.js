@@ -15,6 +15,7 @@
     var activeLeagueKey = null;
     var busy = false;
     var scheduleUpdateLabel = '';
+    var lastScheduleHtml = null;
     var playing = false;
     var nativePlayer = false;
     var nativeVideo = null;
@@ -466,6 +467,7 @@
             if (error) { status('Не удалось обновить: ' + (error.message || error.name)); return; }
             try { games = HockeyData.parseSchedule(html); }
             catch (parseError) { status(parseError.message); return; }
+            lastScheduleHtml = html;
             var stamp = origin === 'snapshot' && /hockey-live-schedule-updated:([^\s<]+)/.exec(html);
             scheduleClockAnchor = stamp && Date.parse(stamp[1]) || Date.now();
             lastScheduleClock = Date.now();
@@ -954,8 +956,7 @@
         filterTapCount += 1;
         if (filterTapCount < 5) { return false; }
         filterTapCount = 0;
-        window.location.replace('index.html?phone-test=1');
-        return true;
+        return switchMobileTrial(true);
     }
     element('filter').onclick = function () {
         if (enterTestOnRapidFilterTap(Date.now())) { return; }
@@ -1034,12 +1035,34 @@
     if (window.tizen && tizen.tvinputdevice) {
         ['MediaPlayPause', 'MediaPlay', 'MediaPause'].forEach(function (key) { try { tizen.tvinputdevice.registerKey(key); } catch (error) {} });
     }
+    function switchMobileTrial(enabled) {
+        if (!HockeyData.isMobile || playing || !HockeyData.setPhoneSourceTrial) { return false; }
+        var previousMode = HockeyData.phoneSourceTrial;
+        HockeyData.setPhoneSourceTrial(enabled);
+        if (lastScheduleHtml !== null) {
+            try { games = HockeyData.parseSchedule(lastScheduleHtml); }
+            catch (error) {
+                HockeyData.setPhoneSourceTrial(previousMode);
+                status(error.message);
+                return true;
+            }
+        }
+        sourcesOnly = true; selectedGame = null; playbackGame = null; activeLeagueKey = null;
+        lastSelectedGame = null; lastMatchFocus = null; savedMatchLeagueKey = null; savedListScrollTop = 0; savedMatchPageTop = 0;
+        element('list').scrollTop = 0;
+        setupMobileTrial();
+        render();
+        element(enabled ? 'phoneTrial' : 'filter').focus();
+        if (lastScheduleHtml === null) { load(); }
+        return true;
+    }
     function setupMobileTrial() {
-        if (!HockeyData.isMobile || !HockeyData.phoneSourceTrial) { return; }
+        if (!HockeyData.isMobile) { return; }
         var button = element('phoneTrial');
-        button.className = '';
-        element('filter').className = 'hidden';
-        button.onclick = function () { window.location.replace('index.html'); };
+        if (!button) { return; }
+        button.className = HockeyData.phoneSourceTrial ? '' : 'hidden';
+        element('filter').className = HockeyData.phoneSourceTrial ? 'hidden' : '';
+        button.onclick = function () { switchMobileTrial(false); };
     }
     setupMobileTrial();
     function clock() {
