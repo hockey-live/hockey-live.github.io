@@ -173,3 +173,7 @@
   .match-view #sourcePanel{flex:none}
   .match-view #sourceList{overflow:visible}
 }
+
+/* Keep the header above the columns even if MSX retains an older script. */
+#app.tv-layout{display:block;height:100%}
+#app.tv-layout.hidden{display:none!important}

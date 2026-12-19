@@ -1,7 +1,6 @@
 (function () {
     'use strict';
     var games = [];
-    var uiVersion = 'TV-2';
     var historyGuard = false;
     var selectedGame = null;
     var playbackGame = null;
@@ -80,7 +79,7 @@
         } catch (error) { if (failure) { failure(error); } }
     }
     function scheduleStatus(html, origin) {
-        var text = games.length + ' матчей' + (HockeyData.phoneSourceTrial ? ' · ' + uiVersion : '');
+        var text = games.length + ' матчей';
         if (origin !== 'snapshot') { return text + ' · Обновлено ' + new Date().toLocaleTimeString(); }
         var stamp = /hockey-live-schedule-updated:([^\s<]+)/.exec(html);
         var updated = stamp && new Date(stamp[1]);
@@ -301,7 +300,15 @@
         leagueButtons.textContent = '';
         list.className = selectedGame ? 'hidden' : 'league-list';
         var sourcePanel = element('sourcePanel');
-        sourcePanel.parentNode.parentNode.className = selectedGame ? 'tv-layout match-view' : 'tv-layout schedule-view';
+        var scheduleArea = list.parentNode;
+        var layout = element('leagueNav').parentNode;
+        // A retained MSX document may still put the source panel beside the schedule.
+        if (sourcePanel.parentNode !== scheduleArea) {
+            sourcePanel.textContent = '';
+            sourcePanel.appendChild(sourceList);
+            scheduleArea.appendChild(sourcePanel);
+        }
+        layout.className = selectedGame ? 'tv-layout match-view' : 'tv-layout schedule-view';
         sourcePanel.className = selectedGame ? '' : 'hidden';
         if (selectedGame) {
             element('featuredKicker').textContent = '● LIVE · ' + selectedGame.league;
