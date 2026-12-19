@@ -268,7 +268,7 @@
             var groups = [];
             var visibleCount = 0;
             games.forEach(function (game) {
-                if (sourcesOnly && !game.sources.length) { return; }
+                if ((sourcesOnly || HockeyData.phoneSourceTrial) && !game.sources.length) { return; }
                 if (activeLeagueKey !== null && String(game.leagueKey) !== String(activeLeagueKey)) { return; }
                 visibleCount += 1;
                 var group = null;
@@ -583,7 +583,7 @@
         element('playerStatus').textContent = 'Подключение к источнику…';
         element('hidePlayerMenu').focus(); showPlayerBar();
         if (/\.(m3u8|mp4|mpd)(\?|$)/i.test(source.url)) { direct(source.url, token); return; }
-        var quickTarget = HockeyData.playerFromLink(source.url);
+        var quickTarget = source.testTarget || HockeyData.playerFromLink(source.url);
         if (quickTarget) {
             openTarget(quickTarget, token, 0, HockeyData.base);
             return;
@@ -881,6 +881,21 @@
     if (window.tizen && tizen.tvinputdevice) {
         ['MediaPlayPause', 'MediaPlay', 'MediaPause'].forEach(function (key) { try { tizen.tvinputdevice.registerKey(key); } catch (error) {} });
     }
+    function setupMobileTrial() {
+        if (!HockeyData.isMobile) { return; }
+        var button = element('phoneTrial');
+        var active = HockeyData.phoneSourceTrial;
+        button.className = '';
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        if (active) {
+            button.textContent = 'Тест: вкл';
+            element('filter').className = 'hidden';
+        }
+        button.onclick = function () {
+            window.location.replace(active ? 'index.html' : 'index.html?phone-test=1');
+        };
+    }
+    setupMobileTrial();
     function clock() { var now = new Date(); element('clock').textContent = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + ' · ' + uiVersion; }
     clock(); setInterval(clock, 30000);
     element('refresh').focus(); load();
