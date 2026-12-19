@@ -169,15 +169,20 @@
     }
     function element(identifier) { return document.getElementById(identifier); }
     function status(text) { element('status').textContent = text; }
-    function showModal(title, text, canExit) {
+    var modalConfirmAction = null;
+    function showModal(title, text, canExit, confirmAction) {
+        modalConfirmAction = confirmAction || null;
         savedFocus = document.activeElement;
         element('modalTitle').textContent = title;
         element('modalText').textContent = text;
-        element('exit').className = canExit ? '' : 'hidden';
+        element('dismiss').textContent = modalConfirmAction ? 'Нет' : 'Понятно';
+        element('exit').textContent = modalConfirmAction ? 'Да' : 'Выйти';
+        element('exit').className = canExit || modalConfirmAction ? '' : 'hidden';
         element('modal').className = '';
         element('dismiss').focus();
     }
     function dismiss() {
+        modalConfirmAction = null;
         element('modal').className = 'hidden';
         if (savedFocus && document.body.contains(savedFocus)) { savedFocus.focus(); }
     }
@@ -965,7 +970,14 @@
     };
     element('help').onclick = function () { showModal('Контакты / Contact', 'Вопросы, ошибки, предложения и реклама:\nQuestions, bug reports, feedback and advertising:\n\nhockeylive.app@gmail.com'); };
     element('dismiss').onclick = dismiss;
-    element('exit').onclick = function () { if (window.tizen) { tizen.application.getCurrentApplication().exit(); } else if (historyGuard) { historyGuard = false; history.go(-2); } else { dismiss(); } };
+    element('exit').onclick = function () {
+        if (modalConfirmAction) {
+            var action = modalConfirmAction;
+            dismiss();
+            action();
+            return;
+        }
+        if (window.tizen) { tizen.application.getCurrentApplication().exit(); } else if (historyGuard) { historyGuard = false; history.go(-2); } else { dismiss(); } };
     element('hidePlayerMenu').onclick = function () { hidePlayerBar(true); };
     element('closePlayer').onclick = returnToSources;
     element('retryPlayer').onclick = function () { play(selectedSource); };
@@ -1062,7 +1074,10 @@
         if (!button) { return; }
         button.className = HockeyData.phoneSourceTrial ? '' : 'hidden';
         element('filter').className = HockeyData.phoneSourceTrial ? 'hidden' : '';
-        button.onclick = function () { switchMobileTrial(false); };
+        button.onclick = function () {
+            if (!HockeyData.phoneSourceTrial || element('modal').className !== 'hidden') { return; }
+            showModal('Выйти из режима разработчика?', 'Вернуться в нормальный режим?', false, function () { switchMobileTrial(false); });
+        };
     }
     setupMobileTrial();
     function clock() {
