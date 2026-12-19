@@ -19,22 +19,25 @@
     // Other providers below were previously blocked after playback failures.
     var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|plytvme|alieztv|mtchor|sportpl|fluidtv|tvkaista|ddlive|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm|spguru|tiesraides)(?:$|[^a-z0-9])/i;
     var reedstrSource = /(?:^|[^a-z0-9])reedstr(?:$|[^a-z0-9])/i;
+    function recognizedTelevision(ua) {
+        return !!(window.tizen || /tizen|smart[- ]?tv|android[ -]?tv|google[ -]?tv|web[o0]s|netcast|hbbtv|bravia|crkey|shield android tv|\bAFT[A-Z0-9]+\b/i.test(ua));
+    }
     function recognizedPhone() {
         var nav = window.navigator || {};
         var ua = nav.userAgent || '';
-        if (window.tizen || /tizen|smart[- ]?tv|android[ -]?tv|google[ -]?tv|web[o0]s|netcast|hbbtv|bravia|crkey|shield android tv|\bAFT[A-Z0-9]+\b/i.test(ua)) {
-            return false;
-        }
+        if (recognizedTelevision(ua)) { return false; }
         if (/\b(iPhone|iPad|iPod)\b/i.test(ua)) { return true; }
         if (/Macintosh/i.test(ua) && (nav.maxTouchPoints || 0) > 1) { return true; }
         return /\bAndroid\b/i.test(ua) && (nav.maxTouchPoints || 0) > 0;
     }
     var allowReedstr = recognizedPhone();
+    var isTelevision = recognizedTelevision((window.navigator || {}).userAgent || '');
+    var developerModeAvailable = allowReedstr || isTelevision;
     var phoneSourceTrial = allowReedstr && /(?:^|[?&])phone-test=1(?:&|$)/.test(window.location.search || '');
     var phoneApprovedLabels = /^(?:mtchor|lovecdn|vidcdn)$/i;
     var mobilePlayerOverrides = /^(?:rutube|slevel)$/i;
     function mobileTrialTarget(label, url) {
-        if (!phoneSourceTrial || !mobilePlayerOverrides.test(label) || url.indexOf(base) !== 0) { return null; }
+        if (!allowReedstr || !phoneSourceTrial || !mobilePlayerOverrides.test(label) || url.indexOf(base) !== 0) { return null; }
         var target = playerFromLink(url);
         if (!target || target.type !== 'embedded') { return null; }
         if (/^slevel$/i.test(label) && /^https:\/\/embedded\.slevel\.ru\/translations\//i.test(target.url)) { return target; }
@@ -434,8 +437,8 @@
             if (downloadId !== undefined) { try { tizen.download.cancel(downloadId); } catch (error) {} }
         };
     }
-    root.HockeyData = {base:base, absolute:absolute, parseSchedule:parseSchedule, localTime:localTime, timezoneLabel:timezoneLabel, downloadText:downloadText, decodeSchedule:decodeSchedule, resolvePlayer:resolvePlayer, playerFromLink:playerFromLink, hasDirectAdapter:hasDirectAdapter, khlTrialSource:khlTrialSource, resolveProvider:resolveProvider, prepareWcaster:prepareWcaster, isMobile:allowReedstr, phoneSourceTrial:phoneSourceTrial, setPhoneSourceTrial:function (enabled) {
-        phoneSourceTrial = allowReedstr && !!enabled;
+    root.HockeyData = {base:base, absolute:absolute, parseSchedule:parseSchedule, localTime:localTime, timezoneLabel:timezoneLabel, downloadText:downloadText, decodeSchedule:decodeSchedule, resolvePlayer:resolvePlayer, playerFromLink:playerFromLink, hasDirectAdapter:hasDirectAdapter, khlTrialSource:khlTrialSource, resolveProvider:resolveProvider, prepareWcaster:prepareWcaster, isMobile:allowReedstr, isTelevision:isTelevision, developerModeAvailable:developerModeAvailable, phoneSourceTrial:phoneSourceTrial, setPhoneSourceTrial:function (enabled) {
+        phoneSourceTrial = developerModeAvailable && !!enabled;
         root.HockeyData.phoneSourceTrial = phoneSourceTrial;
     }};
 }(window));

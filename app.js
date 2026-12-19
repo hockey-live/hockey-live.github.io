@@ -958,8 +958,10 @@
         else { load(); }
     };
     function enterTestOnRapidFilterTap(now) {
-        if (!HockeyData.isMobile || HockeyData.phoneSourceTrial) { return false; }
-        if (!filterTapCount || now - lastFilterTapAt > 700 || now - firstFilterTapAt > 2600) {
+        if (!HockeyData.developerModeAvailable || HockeyData.phoneSourceTrial) { return false; }
+        var maxGap = HockeyData.isTelevision ? 1100 : 700;
+        var maxSequence = HockeyData.isTelevision ? 4000 : 2600;
+        if (!filterTapCount || now - lastFilterTapAt > maxGap || now - firstFilterTapAt > maxSequence) {
             filterTapCount = 0;
             firstFilterTapAt = now;
         }
@@ -973,7 +975,9 @@
         if (selectedGame) { return; }
         if (enterTestOnRapidFilterTap(Date.now())) { return; }
         sourcesOnly = !sourcesOnly; selectedGame = null; activeLeagueKey = null;
-        element('list').scrollTop = 0; render(); focusFirst();
+        element('list').scrollTop = 0; render();
+        if (HockeyData.isTelevision) { element('filter').focus(); }
+        else { focusFirst(); }
     };
     element('help').onclick = function () { showModal('Контакты / Contact', 'Вопросы, ошибки, предложения и реклама:\nQuestions, bug reports, feedback and advertising:\n\nhockeylive.app@gmail.com'); };
     element('dismiss').onclick = dismiss;
@@ -1055,7 +1059,7 @@
         ['MediaPlayPause', 'MediaPlay', 'MediaPause'].forEach(function (key) { try { tizen.tvinputdevice.registerKey(key); } catch (error) {} });
     }
     function switchMobileTrial(enabled) {
-        if (!HockeyData.isMobile || playing || !HockeyData.setPhoneSourceTrial) { return false; }
+        if (!HockeyData.developerModeAvailable || playing || !HockeyData.setPhoneSourceTrial) { return false; }
         var previousMode = HockeyData.phoneSourceTrial;
         HockeyData.setPhoneSourceTrial(enabled);
         if (lastScheduleHtml !== null) {
@@ -1076,7 +1080,7 @@
         return true;
     }
     function setupMobileTrial() {
-        if (!HockeyData.isMobile) { return; }
+        if (!HockeyData.developerModeAvailable) { return; }
         var button = element('phoneTrial');
         if (!button) { return; }
         button.className = HockeyData.phoneSourceTrial ? '' : 'hidden';
