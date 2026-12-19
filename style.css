@@ -214,3 +214,4 @@
   .android-tv #sourceList { max-height:none; min-height:0; overflow-y:auto; }
   .android-tv .selected-match { padding:18px; }
 }
+#hlsSoundHint { position:absolute; z-index:20; left:50%; bottom:13%; transform:translateX(-50%); pointer-events:none; padding:12px 20px; border-radius:10px; background:#0b1528; color:#fff; font-size:clamp(16px,2.1vw,30px); max-width:90%; text-align:center; }

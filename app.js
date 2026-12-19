@@ -48,6 +48,8 @@
     var touchWcaster = false;
     var wcasterAutoSoundTimer;
     var embeddedSoundActive = false;
+    var hlsSoundGuideAvailable = false;
+    var hlsSoundGuideActive = false;
     var vkPlayer;
     var youtubePlayer;
     var soundButton = document.createElement('button');
@@ -141,12 +143,16 @@
         clearTimeout(playerInputTimer);
         if (!playerInput) { return; }
         playerInput = false;
+        var wasSoundGuide = hlsSoundGuideActive;
+        hlsSoundGuideActive = false;
+        var hint = element('hlsSoundHint');
+        if (hint) { hint.className = 'hidden'; }
         if (restore && playing) {
             showPlayerBar(true);
-            element('togglePlayer').focus();
+            element(wasSoundGuide ? 'closePlayer' : 'togglePlayer').focus();
         }
     }
-    function enterPlayerInput() {
+    function enterPlayerInput(soundGuide) {
         var frame = element('webplayer');
         if (!playing || !embeddedSoundActive || touchWcaster || playerInput || frame.className === 'hidden') { return; }
         playerInput = true;
@@ -154,7 +160,10 @@
         clearTimeout(wcasterAutoSoundTimer);
         hidePlayerBar(false);
         element('playerTouchGuard').className = 'hidden';
-        playerInputTimer = setTimeout(function () { exitPlayerInput(true); }, 15000);
+        var hint = element('hlsSoundHint');
+        hlsSoundGuideActive = !!(soundGuide && hint);
+        if (hlsSoundGuideActive) { hint.className = ''; }
+        playerInputTimer = setTimeout(function () { exitPlayerInput(true); }, hlsSoundGuideActive ? 5000 : 15000);
         try { if (frame.contentWindow) { frame.contentWindow.focus(); } } catch (error) {}
         try { frame.focus(); } catch (error) {}
     }
@@ -531,6 +540,7 @@
         wcasterActive = false;
         touchWcaster = false;
         embeddedSoundActive = false;
+        hlsSoundGuideAvailable = false;
         clearTimeout(wcasterAutoSoundTimer);
         clearInterval(embeddedAutoSoundTimer);
         embeddedAutoSoundTimer = null;
@@ -578,6 +588,10 @@
         var isVK = HockeyVK.isVK(url);
         if (isVK) { url = HockeyVK.prepare(url); }
         var isWcaster = /webcaster\.pro\/iframe\/feed\/start\//i.test(url);
+        var isHlsSoundGuide = HockeyData.isAndroidRemote && /^https:\/\/(?:www\.)?hls\.st(?:\:443)?\//i.test(url);
+        var guideToken = generation;
+        var guideShown = false;
+        hlsSoundGuideAvailable = isHlsSoundGuide;
         wcasterActive = isWcaster;
         touchWcaster = !!HockeyData.isMobile && /^https:\/\/(?:www\.)?webcaster\.pro\/iframe\/feed\/start\//i.test(url);
         if (touchWcaster) {
@@ -595,7 +609,12 @@
         element('webplayer').className = '';
         element('webplayer').style.cssText = '';
         element('webplayer').onload = function () {
-            if (playerInput) { return; }
+            if (playerInput || !playing || guideToken !== generation) { return; }
+            if (isHlsSoundGuide) {
+                try { if (element('webplayer').contentWindow.location.href === 'about:blank') { return; } } catch (error) {}
+                if (!guideShown) { guideShown = true; enterPlayerInput(true); }
+                return;
+            }
             tryEmbeddedSound();
             clearInterval(embeddedAutoSoundTimer);
             var soundAttempts = 0;
@@ -629,12 +648,13 @@
             });
             vkPlayer.unmute(); element('hidePlayerMenu').focus();
         } else {
-            soundButton.className = '';
+            soundButton.className = isHlsSoundGuide ? 'hidden' : '';
         }
         element('playerStatus').textContent = isVK ? 'VK Live: отправлена команда включения звука.' : isWcaster ? 'Wcaster: полноэкранный режим. Отправлена команда запуска со звуком.' : 'Плеер источника внутри приложения. Для некоторых источников может потребоваться кнопка включения звука.';
         showPlayerBar();
     }
     function playerError(message) {
+        hlsSoundGuideAvailable = false;
         touchWcaster = false;
         exitPlayerInput(false);
         element('togglePlayer').textContent = normalToggleLabel;
@@ -759,7 +779,7 @@
         }
         if (!nativePlayer) {
             if (embeddedSoundActive) {
-                enterPlayerInput();
+                enterPlayerInput(hlsSoundGuideAvailable);
                 return;
             }
             element('playerStatus').textContent = 'Этот источник использует собственный плеер. Play/Pause приложения доступен только для прямых потоков.';
