@@ -29,6 +29,7 @@
     var playerMenuHiddenManually = false;
     var embeddedAutoSoundTimer;
     var wcasterActive = false;
+    var touchWcaster = false;
     var wcasterAutoSoundTimer;
     var embeddedSoundActive = false;
     var vkPlayer;
@@ -105,7 +106,7 @@
         }
     }
     function keepPlaybackFocus() {
-        if (playing && embeddedSoundActive && !playerInput && document.activeElement === element('webplayer')) {
+        if (playing && embeddedSoundActive && !touchWcaster && !playerInput && document.activeElement === element('webplayer')) {
             element('hidePlayerMenu').focus();
         }
     }
@@ -120,7 +121,7 @@
     }
     function enterPlayerInput() {
         var frame = element('webplayer');
-        if (!playing || !embeddedSoundActive || playerInput || frame.className === 'hidden') { return; }
+        if (!playing || !embeddedSoundActive || touchWcaster || playerInput || frame.className === 'hidden') { return; }
         playerInput = true;
         clearInterval(embeddedAutoSoundTimer);
         clearTimeout(wcasterAutoSoundTimer);
@@ -374,12 +375,19 @@
     }
     function hidePlayerBar(manual) {
         clearTimeout(hideTimer);
+        if (touchWcaster) { return; }
         if (manual) { playerMenuHiddenManually = true; }
         element('playerbar').className = 'dim';
         element('playerTouchGuard').className = '';
         playerMenuOpened = false;
     }
     function showPlayerBar(force) {
+        if (touchWcaster) {
+            clearTimeout(hideTimer);
+            element('playerbar').className = 'wcaster-mobile';
+            element('playerTouchGuard').className = 'hidden';
+            return;
+        }
         if (playerInput) { return; }
         if (playerMenuHiddenManually && force !== true) { return; }
         if (force === true) { playerMenuHiddenManually = false; }
@@ -398,6 +406,7 @@
         exitPlayerInput(false);
         element('togglePlayer').textContent = normalToggleLabel;
         wcasterActive = false;
+        touchWcaster = false;
         embeddedSoundActive = false;
         clearTimeout(wcasterAutoSoundTimer);
         clearInterval(embeddedAutoSoundTimer);
@@ -447,6 +456,18 @@
         if (isVK) { url = HockeyVK.prepare(url); }
         var isWcaster = /webcaster\.pro\/iframe\/feed\/start\//i.test(url);
         wcasterActive = isWcaster;
+        touchWcaster = !!HockeyData.isMobile && /^https:\/\/(?:www\.)?webcaster\.pro\/iframe\/feed\/start\//i.test(url);
+        if (touchWcaster) {
+            clearInterval(embeddedFocusTimer);
+            element('webplayer').className = '';
+            element('webplayer').style.cssText = '';
+            element('webplayer').onload = null;
+            soundButton.className = 'hidden';
+            element('playerStatus').textContent = 'Нет звука? Нажми динамик прямо в видео.';
+            showPlayerBar(true);
+            element('webplayer').src = url;
+            return;
+        }
         if (!isVK) { element('togglePlayer').textContent = "Пуск в плеере"; }
         element('webplayer').className = '';
         element('webplayer').style.cssText = '';
@@ -490,6 +511,7 @@
         showPlayerBar();
     }
     function playerError(message) {
+        touchWcaster = false;
         exitPlayerInput(false);
         element('togglePlayer').textContent = normalToggleLabel;
         element('webplayer').src = 'about:blank';
