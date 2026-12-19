@@ -189,6 +189,7 @@
         var freshFrame = oldFrame.cloneNode(false);
         freshFrame.className = 'hidden';
         freshFrame.style.cssText = '';
+        freshFrame.removeAttribute('sandbox');
         freshFrame.src = 'about:blank';
         oldFrame.parentNode.replaceChild(freshFrame, oldFrame);
     }
@@ -595,6 +596,14 @@
         embeddedSoundActive = true;
         clearInterval(embeddedFocusTimer);
         embeddedFocusTimer = setInterval(keepPlaybackFocus, 250);
+        var isHlsSt = /^https:\/\/(?:www\.)?hls\.st(?:\:443)?\//i.test(url);
+        var webFrame = element('webplayer');
+        if (isHlsSt && HockeyData.isAndroid && HockeyData.isMobile && !HockeyData.isAndroidRemote) {
+            // Permit playback scripts, but not popups or navigation of the app shell.
+            webFrame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+        } else if (webFrame.hasAttribute('sandbox')) {
+            webFrame.removeAttribute('sandbox');
+        }
         var youtube = HockeyYouTube.parse(url);
         if (youtube) {
             showPlayerBar();
@@ -610,7 +619,7 @@
         var isVK = HockeyVK.isVK(url);
         if (isVK) { url = HockeyVK.prepare(url); }
         var isWcaster = /webcaster\.pro\/iframe\/feed\/start\//i.test(url);
-        var isHlsSoundGuide = HockeyData.isAndroidRemote && /^https:\/\/(?:www\.)?hls\.st(?:\:443)?\//i.test(url);
+        var isHlsSoundGuide = HockeyData.isAndroidRemote && isHlsSt;
         var guideToken = generation;
         var guideShown = false;
         hlsSoundGuideAvailable = isHlsSoundGuide;

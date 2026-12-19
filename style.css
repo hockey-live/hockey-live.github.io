@@ -186,6 +186,20 @@
   .android-touch .match-view .league-button{width:auto;flex:0 0 auto;min-height:44px;margin:0;padding:8px 10px;white-space:nowrap;overflow-wrap:normal}
   .android-touch .match-view .schedule-area{width:100%;min-width:0}
 }
+/* A portrait iPhone match keeps the same league strip as the schedule. */
+@media(max-width:700px) and (orientation:portrait){
+  .iphone-touch .tv-layout.match-view{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+  .iphone-touch .match-view #leagueNav{padding:12px;max-height:180px}
+  .iphone-touch .match-view #leagueButtons{display:flex;flex-wrap:wrap;gap:4px}
+  .iphone-touch .match-view .league-button{width:auto;padding:8px 10px}
+}
+/* Landscape Android phones: a compact list at left, never a horizontal carousel. */
+@media(orientation:landscape) and (max-height:700px){
+  .android-touch .tv-layout.match-view{grid-template-columns:clamp(155px,26%,245px) minmax(0,1fr)}
+  .android-touch .match-view #leagueNav{min-width:0;overflow-x:hidden;overflow-y:auto}
+  .android-touch .match-view #leagueButtons{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:4px;overflow:visible}
+  .android-touch .match-view .league-button{width:100%;margin:0;padding:5px 4px;min-height:32px;white-space:normal;overflow-wrap:anywhere}
+}
 /* Mirror the existing full TV layout on the virtual Android canvas. */
 @media (orientation: landscape) {
   .android-tv #app { height:100%; min-height:0; padding:24px 32px; }

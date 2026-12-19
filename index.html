@@ -79,6 +79,7 @@
     var iPadDesktop = /Macintosh/i.test(agent) && (navigator.maxTouchPoints || 0) > 1;
     if (television || iPadDesktop || !/iphone|ipad|ipod|mobile|android/i.test(agent)) { document.documentElement.className = androidTelevision ? 'tv-ui android-tv' : 'tv-ui'; }
     else if (/Android/i.test(agent) && (navigator.maxTouchPoints || 0) > 0) { document.documentElement.className = 'android-touch'; }
+    else if (/iPhone|iPod/i.test(agent)) { document.documentElement.className = 'iphone-touch'; }
     document.write('<link rel="stylesheet" href="style.css?v=' + window.hockeyAssetVersion + '">');
   </script>
 </head>
