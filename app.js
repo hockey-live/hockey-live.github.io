@@ -40,6 +40,7 @@
     var normalToggleLabel = element('togglePlayer').textContent;
     var lastBackAt = 0;
     var lastAndroidBackDown = -Infinity;
+    var androidTileExitPending = false;
     var playerMenuOpened = false;
     var playerMenuHiddenManually = false;
     var embeddedAutoSoundTimer;
@@ -1108,20 +1109,40 @@
         setupMobileTrial();
     }
     document.addEventListener('touchstart', function () { androidTouchSeen = true; }, true);
+    function exitAndroidMsxFromKey(event) {
+        if (!launchedFromMsxAndroid()) { return; }
+        event.preventDefault(); event.stopPropagation();
+        if (androidTileExitPending || event.repeat) { return; }
+        androidTileExitPending = true;
+        var before = window.location.href;
+        var menu = 'content:request:interaction:init@https://hockey-live.github.io/launcher/plugin.html';
+        var tiles = 'https://msx.benzac.de/?start=' + encodeURIComponent(menu);
+        if (window.history && typeof window.history.back === 'function' && window.history.length > 1) {
+            setTimeout(function () {
+                androidTileExitPending = false;
+                if (window.location.href === before && !document.hidden) { window.location.replace(tiles); }
+            }, 750);
+            window.history.back();
+        } else { window.location.replace(tiles); }
+    }
+    window.addEventListener('pageshow', function () { androidTileExitPending = false; });
     function isBackKey(event, key) {
-        return key === 10009 || key === 461 || key === 27 || key === 8 || event.key === 'BrowserBack' || event.key === 'GoBack' ||
+        return key === 10009 || key === 461 || key === 27 || key === 8 || (key === 88 && launchedFromMsxAndroid() && HockeyData.isAndroidRemote) || event.key === 'BrowserBack' || event.key === 'GoBack' ||
             ((HockeyData.isAndroid || HockeyData.isAndroidRemote) && (key === 4 || key === 166 || /^(?:Back|Escape|NavigateBack)$/.test(event.key || '')));
     }
+    function handleBackKeyDown(event) {
+        if (HockeyData.isAndroidRemote || launchedFromMsxAndroid()) { lastAndroidBackDown = Date.now(); }
+        if (androidMsxRootBack()) { exitAndroidMsxFromKey(event); return; }
+        event.preventDefault(); event.stopPropagation();
+        if (!event.repeat) { back(); }
+    }
+    window.addEventListener('keydown', function (event) {
+        if (launchedFromMsxAndroid() && event.target === window && isBackKey(event, event.keyCode || event.which)) { handleBackKeyDown(event); }
+    }, true);
     document.addEventListener('keydown', function (event) {
         var key = event.keyCode || event.which;
         recognizeAndroidRemoteKey(event, key);
-        if (isBackKey(event, key)) {
-            if (HockeyData.isAndroidRemote || launchedFromMsxAndroid()) { lastAndroidBackDown = Date.now(); }
-            if (androidMsxRootBack()) { return; }
-            event.preventDefault(); event.stopPropagation();
-            if (!event.repeat) { back(); }
-            return;
-        }
+        if (isBackKey(event, key)) { handleBackKeyDown(event); return; }
         if (playerInput) { return; }
         if (playing && element('playerbar').className === 'dim' && (key === 13 || (key >= 37 && key <= 40))) {
             event.preventDefault();
@@ -1135,13 +1156,15 @@
         if (key === 13 && !event.repeat && document.activeElement && document.activeElement.tagName === 'BUTTON') { event.preventDefault(); document.activeElement.click(); }
         if (playing && (key === 10252 || key === 415 || key === 19)) { event.preventDefault(); toggle(key); }
     }, true);
-    document.addEventListener('keyup', function (event) {
+    function handleAndroidBackKeyUp(event) {
         if ((!launchedFromMsxAndroid() && (!HockeyData.isAndroidRemote || !playing)) || !isBackKey(event, event.keyCode || event.which) ||
             Date.now() - lastAndroidBackDown < 800) { return; }
-        if (androidMsxRootBack()) { return; }
+        if (androidMsxRootBack()) { exitAndroidMsxFromKey(event); return; }
         event.preventDefault(); event.stopPropagation();
         back();
-    }, true);
+    }
+    document.addEventListener('keyup', handleAndroidBackKeyUp, true);
+    window.addEventListener('keyup', function (event) { if (event.target === window) { handleAndroidBackKeyUp(event); } }, true);
     // webOS may use history.back() instead of sending a key to the page.
     if (/webos|web0s|netcast/i.test(navigator.userAgent) && window.history && history.pushState) {
         try {
