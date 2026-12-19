@@ -185,6 +185,9 @@
         (container || element('list')).appendChild(button);
         return button;
     }
+    function passesScheduleFilter(game) {
+        return !(sourcesOnly || HockeyData.phoneSourceTrial) || game.sources.length > 0;
+    }
     function renderSelectedLeagueMenu() {
         var leagueButtons = element('leagueButtons');
         var seen = {};
@@ -201,7 +204,7 @@
         };
         leagueButtons.appendChild(allButton);
         games.forEach(function (game) {
-            if (seen[game.leagueKey]) { return; }
+            if (!passesScheduleFilter(game) || seen[game.leagueKey]) { return; }
             seen[game.leagueKey] = true;
             var leagueButton = document.createElement('button');
             leagueButton.className = 'league-button' + (String(game.leagueKey) === String(selectedGame.leagueKey) ? ' active' : '');
@@ -269,7 +272,7 @@
             var groups = [];
             var visibleCount = 0;
             games.forEach(function (game) {
-                if ((sourcesOnly || HockeyData.phoneSourceTrial) && !game.sources.length) { return; }
+                if (!passesScheduleFilter(game)) { return; }
                 if (activeLeagueKey !== null && String(game.leagueKey) !== String(activeLeagueKey)) { return; }
                 visibleCount += 1;
                 var group = null;
