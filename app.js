@@ -1071,6 +1071,7 @@
         var classes = document.documentElement.classList;
         classes.remove('android-touch');
         classes.add('tv-ui');
+        classes.add('android-tv');
         // Refresh the sources for the new device profile without leaving or reloading the page.
         if (lastScheduleHtml !== null && !playing) {
             try {

@@ -186,3 +186,25 @@
   .android-touch .match-view .league-button{width:auto;flex:0 0 auto;min-height:44px;margin:0;padding:8px 10px;white-space:nowrap;overflow-wrap:normal}
   .android-touch .match-view .schedule-area{width:100%;min-width:0}
 }
+/* Compact TV UI in Android WebView viewports, without shrinking touch devices. */
+@media (orientation: landscape) and (max-width: 1280px) {
+  .android-tv #app { padding:10px 16px; }
+  .android-tv header { height:34px; }
+  .android-tv .brand { font-size:21px; }
+  .android-tv #clock { font-size:14px; }
+  .android-tv .tv-layout, .android-tv .tv-layout.schedule-view { height:calc(100% - 34px); }
+  .android-tv #leagueNav { padding:8px; margin-right:10px; }
+  .android-tv .league-button, .android-tv #toolbar button { font-size:13px; padding:6px 8px; }
+  .android-tv .featured-match, .android-tv .selected-match { padding:9px 11px; }
+  .android-tv .featured-match h1, .android-tv .selected-match h2 { font-size:19px; }
+  .android-tv .featured-match #status { font-size:12px; }
+  .android-tv #toolbar { margin:6px 0; }
+  .android-tv .match-card { min-height:52px; padding:7px 9px; margin-bottom:8px; }
+  .android-tv .card .title { font-size:14px; }
+  .android-tv .card .meta { font-size:11px; }
+  .android-tv #sourcePanel .source { min-height:38px; font-size:13px; }
+}
+@media (orientation: landscape) and (min-width: 800px) and (max-width: 1100px) {
+  .android-tv .match-card { width:calc(50% - 5px); margin-right:10px; }
+  .android-tv .match-card:nth-child(even) { margin-right:0; }
+}

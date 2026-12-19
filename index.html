@@ -73,10 +73,11 @@
             (!/Tablet/i.test(ua) && nav.maxTouchPoints === 0));
     }
     var agent = navigator.userAgent || '';
-    var television = androidRemoteDevice(navigator) || /webos|web0s|netcast|tizen|smart.?tv|hbbtv|googletv|android tv/i.test(agent);
+    var androidTelevision = androidRemoteDevice(navigator);
+    var television = androidTelevision || /webos|web0s|netcast|tizen|smart.?tv|hbbtv|googletv|android tv/i.test(agent);
     // Keep the same compact iPadOS desktop layout in both schedule modes.
     var iPadDesktop = /Macintosh/i.test(agent) && (navigator.maxTouchPoints || 0) > 1;
-    if (television || iPadDesktop || !/iphone|ipad|ipod|mobile|android/i.test(agent)) { document.documentElement.className = 'tv-ui'; }
+    if (television || iPadDesktop || !/iphone|ipad|ipod|mobile|android/i.test(agent)) { document.documentElement.className = androidTelevision ? 'tv-ui android-tv' : 'tv-ui'; }
     else if (/Android/i.test(agent) && (navigator.maxTouchPoints || 0) > 0) { document.documentElement.className = 'android-touch'; }
     document.write('<link rel="stylesheet" href="style.css?v=' + window.hockeyAssetVersion + '">');
   </script>
