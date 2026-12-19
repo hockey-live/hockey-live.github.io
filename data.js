@@ -19,8 +19,14 @@
     // Other providers below were previously blocked after playback failures.
     var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|plytvme|alieztv|mtchor|sportpl|fluidtv|tvkaista|ddlive|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm|spguru|tiesraides)(?:$|[^a-z0-9])/i;
     var reedstrSource = /(?:^|[^a-z0-9])reedstr(?:$|[^a-z0-9])/i;
+    function androidRemoteDevice(nav) {
+        var ua = nav.userAgent || '';
+        return /Android/i.test(ua) && (/android[ -]?tv|google[ -]?tv|\bAFT[A-Z0-9]+\b|\b(?:MiTV|MiBox|MiStick|MDZ-\d\w*|Xiaomi TV Stick)\b/i.test(ua) ||
+            (!/Tablet/i.test(ua) && nav.maxTouchPoints === 0));
+    }
+    var isAndroidRemote = androidRemoteDevice(window.navigator || {});
     function recognizedTelevision(ua) {
-        return !!(window.tizen || /tizen|smart[- ]?tv|android[ -]?tv|google[ -]?tv|web[o0]s|netcast|hbbtv|bravia|crkey|shield android tv|\bAFT[A-Z0-9]+\b/i.test(ua));
+        return !!(window.tizen || isAndroidRemote || /tizen|smart[- ]?tv|android[ -]?tv|google[ -]?tv|web[o0]s|netcast|hbbtv|bravia|crkey|shield android tv|\bAFT[A-Z0-9]+\b/i.test(ua));
     }
     function recognizedPhone() {
         var nav = window.navigator || {};
@@ -437,7 +443,7 @@
             if (downloadId !== undefined) { try { tizen.download.cancel(downloadId); } catch (error) {} }
         };
     }
-    root.HockeyData = {base:base, absolute:absolute, parseSchedule:parseSchedule, localTime:localTime, timezoneLabel:timezoneLabel, downloadText:downloadText, decodeSchedule:decodeSchedule, resolvePlayer:resolvePlayer, playerFromLink:playerFromLink, hasDirectAdapter:hasDirectAdapter, khlTrialSource:khlTrialSource, resolveProvider:resolveProvider, prepareWcaster:prepareWcaster, isMobile:allowReedstr, isTelevision:isTelevision, developerModeAvailable:developerModeAvailable, phoneSourceTrial:phoneSourceTrial, setPhoneSourceTrial:function (enabled) {
+    root.HockeyData = {base:base, absolute:absolute, parseSchedule:parseSchedule, localTime:localTime, timezoneLabel:timezoneLabel, downloadText:downloadText, decodeSchedule:decodeSchedule, resolvePlayer:resolvePlayer, playerFromLink:playerFromLink, hasDirectAdapter:hasDirectAdapter, khlTrialSource:khlTrialSource, resolveProvider:resolveProvider, prepareWcaster:prepareWcaster, isMobile:allowReedstr, isTelevision:isTelevision, isAndroidRemote:isAndroidRemote, developerModeAvailable:developerModeAvailable, phoneSourceTrial:phoneSourceTrial, setPhoneSourceTrial:function (enabled) {
         phoneSourceTrial = developerModeAvailable && !!enabled;
         root.HockeyData.phoneSourceTrial = phoneSourceTrial;
     }};

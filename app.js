@@ -1011,9 +1011,19 @@
             }
         });
     }
+    function androidMsxRootBack(event) {
+        if (!HockeyData.isAndroidRemote || playing || selectedGame || activeLeagueKey !== null || element('modal').className !== 'hidden') { return false; }
+        // If MSX owns the web-view back action, let the host handle it at the root.
+        if (/(?:^|[?&])from=msx(?:&|$)/.test(window.location.search || '') && window.history && history.length > 1 && typeof history.back === 'function') {
+            event.preventDefault();
+            history.back();
+        }
+        return true;
+    }
     document.addEventListener('keydown', function (event) {
         var key = event.keyCode || event.which;
-        if (key === 10009 || key === 461 || key === 27 || key === 8 || event.key === 'BrowserBack' || event.key === 'GoBack') {
+        if (key === 10009 || key === 461 || key === 27 || key === 8 || (HockeyData.isAndroidRemote && key === 4) || event.key === 'BrowserBack' || event.key === 'GoBack') {
+            if (!event.repeat && androidMsxRootBack(event)) { return; }
             event.preventDefault(); event.stopPropagation();
             if (!event.repeat) { back(); }
             return;

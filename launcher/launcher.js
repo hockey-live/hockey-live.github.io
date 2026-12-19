@@ -27,9 +27,14 @@
     function item(x, y, w, h, label, action, data) {
         return {type:'button', layout:[x,y,w,h].join(','), color:'msx-glass', label:label, action:action, data:data};
     }
+    function androidRemoteDevice(nav) {
+        var ua = nav.userAgent || '';
+        return /Android/i.test(ua) && (/android[ -]?tv|google[ -]?tv|\bAFT[A-Z0-9]+\b|\b(?:MiTV|MiBox|MiStick|MDZ-\d\w*|Xiaomi TV Stick)\b/i.test(ua) ||
+            (!/Tablet/i.test(ua) && nav.maxTouchPoints === 0));
+    }
     function home() {
         var defaults = [
-            {name:'hockey.live', action:'link:replace:' + HOME, image:ICON},
+            {name:'hockey.live', action:androidRemoteDevice(window.navigator || {}) ? 'link:' + HOME + '?from=msx' : 'link:replace:' + HOME, image:ICON},
             forkEntry('http://browser.appinfo.su/'),
             {name:'Lampa MX', action:'link:http://lampa.mx/'}
         ];
