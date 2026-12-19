@@ -7,6 +7,9 @@
     var playbackGame = null;
     var selectedSource = null;
     var sourcesOnly = true;
+    var scheduleClockAnchor = 0;
+    var lastScheduleClock = 0;
+    var liveLeadMs = 30 * 60 * 1000;
     var filterTapCount = 0;
     var lastFilterTapAt = 0;
     var firstFilterTapAt = 0;
@@ -190,8 +193,46 @@
         (container || element('list')).appendChild(button);
         return button;
     }
+    function scheduledStart(time, anchor) {
+        var match = /^(\d{1,2}):(\d{2})$/.exec(time);
+        if (!match || +match[1] > 23 || +match[2] > 59) { return NaN; }
+        // The feed publishes UTC hours without dates. Resolve adjacent days relative to
+        // the fetch time, allowing eight hours of already-started games in this slate.
+        var day = 86400000;
+        var start = Math.floor(anchor / day) * day + (+match[1] * 60 + +match[2]) * 60000;
+        if (start < anchor - 8 * 3600000) { start += day; }
+        if (start >= anchor + 16 * 3600000) { start -= day; }
+        return start;
+    }
     function passesScheduleFilter(game) {
-        return !(sourcesOnly || HockeyData.phoneSourceTrial) || game.sources.length > 0;
+        if (HockeyData.phoneSourceTrial) { return game.sources.length > 0; }
+        if (!sourcesOnly) { return true; }
+        var now = Date.now();
+        return game.sources.length > 0 && scheduledStart(game.time, scheduleClockAnchor || now) <= now + liveLeadMs;
+    }
+    function refreshLiveWindow(now) {
+        var previous = lastScheduleClock;
+        lastScheduleClock = now;
+        if (!previous || !sourcesOnly || HockeyData.phoneSourceTrial || playing || busy) { return; }
+        var anchor = scheduleClockAnchor || now;
+        if (!games.some(function (game) {
+            var reveal = scheduledStart(game.time, anchor) - liveLeadMs;
+            return game.sources.length > 0 && reveal > previous && reveal <= now;
+        })) { return; }
+        if (selectedGame) { renderSelectedLeagueMenu(); return; }
+        var active = document.activeElement;
+        var focusedGame = active && active.gameRef;
+        var leagueKey = active && active.classList && active.classList.contains('league-button') ? active.getAttribute('data-league-key') : null;
+        var scroll = element('list').scrollTop;
+        render();
+        element('list').scrollTop = scroll;
+        if (focusedGame) { focusGame(focusedGame); }
+        else if (leagueKey !== null) {
+            var buttons = element('leagueButtons').querySelectorAll('button');
+            for (var index = 0; index < buttons.length; index += 1) {
+                if (buttons[index].getAttribute('data-league-key') === leagueKey) { buttons[index].focus(); break; }
+            }
+        }
     }
     function renderSelectedLeagueMenu() {
         var leagueButtons = element('leagueButtons');
@@ -228,7 +269,7 @@
     function matchSourcesMeta(game, inTest) {
         var time = HockeyData.localTime(game.time);
         var count = sourceCountText(game.sources.length);
-        var meta = (inTest ? game.league + ' · ' + time + ' ' + HockeyData.timezoneLabel() : time) + ' · ' + count;
+        var meta = time + ' · ' + count;
         if (inTest && game.sources.length) {
             var labels = [];
             game.sources.forEach(function (source) {
@@ -258,27 +299,15 @@
         list.textContent = '';
         sourceList.textContent = '';
         leagueButtons.textContent = '';
-        element('list').className = selectedGame ? '' : 'league-list';
-        element('sourcePanel').parentNode.className = selectedGame ? 'tv-layout' : 'tv-layout schedule-view';
-        element('sourcePanel').className = selectedGame ? 'selected' : '';
+        list.className = selectedGame ? 'hidden' : 'league-list';
+        var sourcePanel = element('sourcePanel');
+        sourcePanel.parentNode.parentNode.className = selectedGame ? 'tv-layout match-view' : 'tv-layout schedule-view';
+        sourcePanel.className = selectedGame ? '' : 'hidden';
         if (selectedGame) {
             element('featuredKicker').textContent = '● LIVE · ' + selectedGame.league;
             element('heading').textContent = selectedGame.title;
-            status(HockeyData.localTime(selectedGame.time) + ' ' + HockeyData.timezoneLabel() + ' · Выберите источник · ' + selectedGame.sources.length + ' доступных');
-            var selectedCard = document.createElement('section');
-            selectedCard.className = 'selected-match';
-            var selectedKicker = document.createElement('p');
-            selectedKicker.className = 'selected-match-kicker';
-            selectedKicker.textContent = selectedGame.league + ' · ' + HockeyData.localTime(selectedGame.time) + ' ' + HockeyData.timezoneLabel();
-            var selectedTitle = document.createElement('h2');
-            selectedTitle.textContent = selectedGame.title;
-            var selectedInfo = document.createElement('p');
-            selectedInfo.textContent = selectedGame.sources.length ? 'Выберите трансляцию справа · ' + selectedGame.sources.length + ' источников' : 'Источники для этого матча ещё не опубликованы';
-            selectedCard.appendChild(selectedKicker);
-            selectedCard.appendChild(selectedTitle);
-            selectedCard.appendChild(selectedInfo);
-            list.appendChild(selectedCard);
-            element('sourceHint').textContent = selectedGame.sources.length ? 'Выберите источник трансляции.' : 'Для этого матча источники ещё не опубликованы.';
+            var matchTime = HockeyData.localTime(selectedGame.time);
+            status(matchTime + ' · ' + (selectedGame.sources.length ? 'Выберите источник · ' + sourceCountText(selectedGame.sources.length) : 'Нет источников'));
             var currentSourceGroup = '';
             selectedGame.sources.forEach(function (source, index) {
                 var sourceGroup = source.group || 'Other';
@@ -301,7 +330,6 @@
         } else {
             element('featuredKicker').textContent = 'ХОККЕЙ НА БОЛЬШОМ ЭКРАНЕ';
             element('heading').textContent = 'Расписание матчей';
-            element('sourceHint').textContent = 'Выберите матч, чтобы увидеть доступные трансляции.';
             var groups = [];
             var visibleCount = 0;
             games.forEach(function (game) {
@@ -423,6 +451,9 @@
             if (error) { status('Не удалось обновить: ' + (error.message || error.name)); return; }
             try { games = HockeyData.parseSchedule(html); }
             catch (parseError) { status(parseError.message); return; }
+            var stamp = origin === 'snapshot' && /hockey-live-schedule-updated:([^\s<]+)/.exec(html);
+            scheduleClockAnchor = stamp && Date.parse(stamp[1]) || Date.now();
+            lastScheduleClock = Date.now();
             selectedGame = null; playbackGame = null; activeLeagueKey = null;
             lastSelectedGame = null; lastMatchFocus = null; savedMatchLeagueKey = null; savedListScrollTop = 0; savedMatchPageTop = 0;
             render(); status(scheduleStatus(html, origin)); focusFirst();
@@ -805,11 +836,15 @@
             }
             buttons = Array.prototype.filter.call(element('list').querySelectorAll('.match-card'), function (button) { return button.offsetWidth > 0 && button.offsetHeight > 0; });
         } else if (selectedGame && current.classList && current.classList.contains('source')) {
+            if (key === 38 && current === element('sourceList').querySelector('.source')) {
+                element('refresh').focus(); return;
+            }
             buttons = Array.prototype.filter.call(element('sourceList').querySelectorAll('.source'), function (button) { return button.offsetWidth > 0 && button.offsetHeight > 0; });
         }
 
         if (selectedGame && key === 37 && current.classList && current.classList.contains('source')) {
             var selectedLeagueButton = element('leagueButtons').querySelector('.league-button[data-league-key="' + selectedGame.leagueKey + '"]');
+            selectedLeagueButton = selectedLeagueButton || element('leagueButtons').querySelector('.league-button');
             if (selectedLeagueButton) { selectedLeagueButton.focus(); return; }
         }
 
@@ -993,8 +1028,8 @@
     setupMobileTrial();
     function clock() {
         var now = new Date();
-        element('clock').textContent = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2)
-            + (HockeyData.phoneSourceTrial ? ' · ' + uiVersion : '');
+        element('clock').textContent = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+        refreshLiveWindow(now.getTime());
     }
     clock(); setInterval(clock, 30000);
     element('refresh').focus(); load();
