@@ -24,6 +24,7 @@
         return /Android/i.test(ua) && (/android[ -]?tv|google[ -]?tv|\bAFT[A-Z0-9]+\b|\b(?:MiTV|MiBox|MiStick|MDZ-\d\w*|Xiaomi TV Stick)\b/i.test(ua) ||
             (!/Tablet/i.test(ua) && nav.maxTouchPoints === 0));
     }
+    var isAndroid = /Android/i.test((window.navigator || {}).userAgent || '');
     var isAndroidRemote = androidRemoteDevice(window.navigator || {});
     function recognizedTelevision(ua) {
         return !!(window.tizen || isAndroidRemote || /tizen|smart[- ]?tv|android[ -]?tv|google[ -]?tv|web[o0]s|netcast|hbbtv|bravia|crkey|shield android tv|\bAFT[A-Z0-9]+\b/i.test(ua));
@@ -443,7 +444,16 @@
             if (downloadId !== undefined) { try { tizen.download.cancel(downloadId); } catch (error) {} }
         };
     }
-    root.HockeyData = {base:base, absolute:absolute, parseSchedule:parseSchedule, localTime:localTime, timezoneLabel:timezoneLabel, downloadText:downloadText, decodeSchedule:decodeSchedule, resolvePlayer:resolvePlayer, playerFromLink:playerFromLink, hasDirectAdapter:hasDirectAdapter, khlTrialSource:khlTrialSource, resolveProvider:resolveProvider, prepareWcaster:prepareWcaster, isMobile:allowReedstr, isTelevision:isTelevision, isAndroidRemote:isAndroidRemote, developerModeAvailable:developerModeAvailable, phoneSourceTrial:phoneSourceTrial, setPhoneSourceTrial:function (enabled) {
+    root.HockeyData = {base:base, absolute:absolute, parseSchedule:parseSchedule, localTime:localTime, timezoneLabel:timezoneLabel, downloadText:downloadText, decodeSchedule:decodeSchedule, resolvePlayer:resolvePlayer, playerFromLink:playerFromLink, hasDirectAdapter:hasDirectAdapter, khlTrialSource:khlTrialSource, resolveProvider:resolveProvider, prepareWcaster:prepareWcaster, isMobile:allowReedstr, isTelevision:isTelevision, isAndroid:isAndroid, isAndroidRemote:isAndroidRemote, developerModeAvailable:developerModeAvailable, phoneSourceTrial:phoneSourceTrial, promoteAndroidRemote:function () {
+        if (!isAndroid || isAndroidRemote) { return false; }
+        isAndroidRemote = true;
+        isTelevision = true;
+        developerModeAvailable = true;
+        allowReedstr = false;
+        root.HockeyData.isAndroidRemote = root.HockeyData.isTelevision = root.HockeyData.developerModeAvailable = true;
+        root.HockeyData.isMobile = false;
+        return true;
+    }, setPhoneSourceTrial:function (enabled) {
         phoneSourceTrial = developerModeAvailable && !!enabled;
         root.HockeyData.phoneSourceTrial = phoneSourceTrial;
     }};

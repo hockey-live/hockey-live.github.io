@@ -16,6 +16,8 @@
     var busy = false;
     var scheduleUpdateLabel = '';
     var lastScheduleHtml = null;
+    var androidTouchSeen = false;
+    var msxReturnTimer = null;
     var playing = false;
     var nativePlayer = false;
     var nativeVideo = null;
@@ -320,6 +322,8 @@
         var filter = element('filter');
         filter.className = selectedGame || HockeyData.phoneSourceTrial ? 'hidden' : '';
         filter.textContent = sourcesOnly ? 'Расписание' : 'В эфире';
+        var msxHome = element('msxHome');
+        if (msxHome) { msxHome.className = !selectedGame && launchedFromMsxAndroid() ? '' : 'hidden'; }
         list.textContent = '';
         sourceList.textContent = '';
         list.className = selectedGame ? 'hidden' : 'league-list';
@@ -1000,18 +1004,54 @@
             }
         });
     }
-    function androidMsxRootBack(event) {
-        if (!HockeyData.isAndroidRemote || playing || selectedGame || activeLeagueKey !== null || element('modal').className !== 'hidden') { return false; }
-        // If MSX owns the web-view back action, let the host handle it at the root.
-        if (/(?:^|[?&])from=msx(?:&|$)/.test(window.location.search || '') && window.history && history.length > 1 && typeof history.back === 'function') {
-            event.preventDefault();
+    function launchedFromMsxAndroid() {
+        return (HockeyData.isAndroid || HockeyData.isAndroidRemote) && /(?:^|[?&])from=msx(?:&|$)/.test(window.location.search || '');
+    }
+    function goToMsxTiles() {
+        if (!launchedFromMsxAndroid() || msxReturnTimer !== null) { return; }
+        var before = window.location.href;
+        var menu = 'content:request:interaction:init@https://hockey-live.github.io/launcher/plugin.html';
+        var target = 'https://msx.benzac.de/?start=' + encodeURIComponent(menu);
+        if (window.history && history.length > 1 && typeof history.back === 'function') {
+            msxReturnTimer = setTimeout(function () {
+                msxReturnTimer = null;
+                if (window.location.href === before && !document.hidden) { window.location.replace(target); }
+            }, 750);
             history.back();
-        }
+        } else { window.location.replace(target); }
+    }
+    function androidMsxRootBack(event) {
+        if ((!HockeyData.isAndroidRemote && !launchedFromMsxAndroid()) || playing || selectedGame || activeLeagueKey !== null || element('modal').className !== 'hidden') { return false; }
+        if (launchedFromMsxAndroid()) { event.preventDefault(); goToMsxTiles(); }
         return true;
     }
+    function recognizeAndroidRemoteKey(event, key) {
+        if (key < 37 || key > 40 || event.isTrusted === false || androidTouchSeen || !HockeyData.promoteAndroidRemote ||
+            !HockeyData.promoteAndroidRemote()) { return; }
+        var classes = document.documentElement.classList;
+        classes.remove('android-touch');
+        classes.add('tv-ui');
+        // Refresh the sources for the new device profile without leaving or reloading the page.
+        if (lastScheduleHtml !== null && !playing) {
+            try {
+                var refreshed = HockeyData.parseSchedule(lastScheduleHtml);
+                for (var index = 0; index < Math.min(games.length, refreshed.length); index += 1) {
+                    if (games[index].title === refreshed[index].title && games[index].time === refreshed[index].time) {
+                        games[index].sources = refreshed[index].sources;
+                    }
+                }
+            } catch (error) {}
+        }
+        setupMobileTrial();
+    }
+    document.addEventListener('touchstart', function () { androidTouchSeen = true; }, true);
+    window.addEventListener('pagehide', function () { clearTimeout(msxReturnTimer); msxReturnTimer = null; });
+    var msxHomeButton = element('msxHome');
+    if (msxHomeButton) { msxHomeButton.onclick = goToMsxTiles; }
     document.addEventListener('keydown', function (event) {
         var key = event.keyCode || event.which;
-        if (key === 10009 || key === 461 || key === 27 || key === 8 || (HockeyData.isAndroidRemote && key === 4) || event.key === 'BrowserBack' || event.key === 'GoBack') {
+        recognizeAndroidRemoteKey(event, key);
+        if (key === 10009 || key === 461 || key === 27 || key === 8 || ((HockeyData.isAndroid || HockeyData.isAndroidRemote) && key === 4) || event.key === 'BrowserBack' || event.key === 'GoBack') {
             if (!event.repeat && androidMsxRootBack(event)) { return; }
             event.preventDefault(); event.stopPropagation();
             if (!event.repeat) { back(); }
