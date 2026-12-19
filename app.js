@@ -311,7 +311,10 @@
         var list = element('list');
         var sourceList = element('sourceList');
         var leagueButtons = element('leagueButtons');
-        element('filter').textContent = sourcesOnly ? 'Расписание' : 'В эфире';
+        element('refresh').textContent = selectedGame ? 'Назад' : 'Обновить';
+        var filter = element('filter');
+        filter.className = selectedGame || HockeyData.phoneSourceTrial ? 'hidden' : '';
+        filter.textContent = sourcesOnly ? 'Расписание' : 'В эфире';
         list.textContent = '';
         sourceList.textContent = '';
         leagueButtons.textContent = '';
@@ -950,7 +953,10 @@
             }
         }
     }
-    element('refresh').onclick = load;
+    element('refresh').onclick = function () {
+        if (selectedGame) { returnToMatchList(false); }
+        else { load(); }
+    };
     function enterTestOnRapidFilterTap(now) {
         if (!HockeyData.isMobile || HockeyData.phoneSourceTrial) { return false; }
         if (!filterTapCount || now - lastFilterTapAt > 700 || now - firstFilterTapAt > 2600) {
@@ -964,6 +970,7 @@
         return switchMobileTrial(true);
     }
     element('filter').onclick = function () {
+        if (selectedGame) { return; }
         if (enterTestOnRapidFilterTap(Date.now())) { return; }
         sourcesOnly = !sourcesOnly; selectedGame = null; activeLeagueKey = null;
         element('list').scrollTop = 0; render(); focusFirst();
@@ -1073,7 +1080,7 @@
         var button = element('phoneTrial');
         if (!button) { return; }
         button.className = HockeyData.phoneSourceTrial ? '' : 'hidden';
-        element('filter').className = HockeyData.phoneSourceTrial ? 'hidden' : '';
+        element('filter').className = selectedGame || HockeyData.phoneSourceTrial ? 'hidden' : '';
         button.onclick = function () {
             if (!HockeyData.phoneSourceTrial || element('modal').className !== 'hidden') { return; }
             showModal('Выйти из режима разработчика?', 'Вернуться в нормальный режим?', false, function () { switchMobileTrial(false); });
