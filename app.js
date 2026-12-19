@@ -77,7 +77,7 @@
         } catch (error) { if (failure) { failure(error); } }
     }
     function scheduleStatus(html, origin) {
-        var text = games.length + ' матчей · ' + uiVersion;
+        var text = games.length + ' матчей' + (HockeyData.phoneSourceTrial ? ' · ' + uiVersion : '');
         if (origin !== 'snapshot') { return text + ' · Обновлено ' + new Date().toLocaleTimeString(); }
         var stamp = /hockey-live-schedule-updated:([^\s<]+)/.exec(html);
         var updated = stamp && new Date(stamp[1]);
@@ -219,6 +219,37 @@
             leagueButtons.appendChild(leagueButton);
         });
     }
+    function sourceCountText(count) {
+        var last = count % 10, lastTwo = count % 100;
+        var unit = last === 1 && lastTwo !== 11 ? 'источник'
+            : last >= 2 && last <= 4 && !(lastTwo >= 12 && lastTwo <= 14) ? 'источника' : 'источников';
+        return count + ' ' + unit;
+    }
+    function matchSourcesMeta(game, inTest) {
+        var time = HockeyData.localTime(game.time);
+        var count = sourceCountText(game.sources.length);
+        var meta = (inTest ? game.league + ' · ' + time + ' ' + HockeyData.timezoneLabel() : time) + ' · ' + count;
+        if (inTest && game.sources.length) {
+            var labels = [];
+            game.sources.forEach(function (source) {
+                var label = source.label;
+                if (label && labels.indexOf(label) < 0) { labels.push(label); }
+            });
+            if (labels.length) { meta += ' · (' + labels.join(', ') + ')'; }
+        }
+        return meta;
+    }
+    function addTestSourceMarker(button, source, label) {
+        var marker = document.createElement('span');
+        marker.className = 'source-test-marker ' + (source.normalVisible ? 'visible-in-normal' : 'hidden-in-normal');
+        marker.textContent = source.normalVisible ? '\u2713' : '\u2715';
+        marker.setAttribute('aria-hidden', 'true');
+        button.appendChild(marker);
+        var title = document.createElement('span');
+        title.textContent = label;
+        button.appendChild(title);
+        button.setAttribute('aria-label', label + (source.normalVisible ? ', виден в обычном режиме' : ', скрыт в обычном режиме'));
+    }
     function render() {
         var list = element('list');
         var sourceList = element('sourceList');
@@ -260,7 +291,9 @@
                 }
                 var sourceButton = document.createElement('button');
                 sourceButton.className = 'source card' + (index === 0 ? ' primary' : '');
-                sourceButton.textContent = (index === 0 ? '▶ ' : '') + (source.label || 'Источник ' + (index + 1));
+                var sourceLabel = source.label || 'Источник ' + (index + 1);
+                if (HockeyData.phoneSourceTrial) { addTestSourceMarker(sourceButton, source, sourceLabel); }
+                else { sourceButton.textContent = (index === 0 ? '▶ ' : '') + sourceLabel; }
                 sourceButton.onclick = function () { play(source); };
                 sourceList.appendChild(sourceButton);
             });
@@ -317,7 +350,7 @@
                 section.appendChild(cards);
                 list.appendChild(section);
                 group.games.forEach(function (game) {
-                    var gameButton = addCard(game.league + ' · ' + HockeyData.localTime(game.time) + ' ' + HockeyData.timezoneLabel() + ' · ' + game.sources.length + ' источников', game.title, function () {
+                    var gameButton = addCard(matchSourcesMeta(game, HockeyData.phoneSourceTrial), game.title, function () {
                         savedListScrollTop = list.scrollTop;
                         savedMatchPageTop = window.pageYOffset || 0;
                         savedMatchLeagueKey = activeLeagueKey;
@@ -958,7 +991,11 @@
         button.onclick = function () { window.location.replace('index.html'); };
     }
     setupMobileTrial();
-    function clock() { var now = new Date(); element('clock').textContent = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + ' · ' + uiVersion; }
+    function clock() {
+        var now = new Date();
+        element('clock').textContent = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2)
+            + (HockeyData.phoneSourceTrial ? ' · ' + uiVersion : '');
+    }
     clock(); setInterval(clock, 30000);
     element('refresh').focus(); load();
 }());

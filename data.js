@@ -44,6 +44,11 @@
         }
         return null;
     }
+    function normallyVisibleSource(regularLink, label, identity) {
+        if (!regularLink || (!allowReedstr && reedstrSource.test(identity))) { return false; }
+        var mobileApproved = allowReedstr && phoneApprovedLabels.test(label) && !/\bspguru\b/i.test(identity);
+        return mobileApproved || !temporarilyDisabledSource.test(identity);
+    }
     function localTime(value) {
         var match = /^(\d{1,2}):(\d{2})$/.exec(clean(value));
         if (!match) { return clean(value); }
@@ -271,8 +276,10 @@
                     if (testLabel) {
                         var testTarget = mobileTrialTarget(testLabel, url);
                         var testListedOnly = !regularLink || (mobilePlayerOverrides.test(testLabel) && !testTarget);
-                        sources.push({url:url, label:testLabel, detail:clean(linkNode.getAttribute('title')),
-                            group:sourceGroup, testTarget:testTarget, testListedOnly:testListedOnly});
+                        var testDetail = clean(linkNode.getAttribute('title'));
+                        sources.push({url:url, label:testLabel, detail:testDetail, group:sourceGroup,
+                            normalVisible:normallyVisibleSource(regularLink, testLabel, testLabel + ' ' + testDetail + ' ' + url),
+                            testTarget:testTarget, testListedOnly:testListedOnly});
                     }
                     continue;
                 }
@@ -282,8 +289,7 @@
                     var trial = khlTrialSource(league, label, url);
                     var identity = label + ' ' + detail + ' ' + url;
                     if (!allowReedstr && reedstrSource.test(identity)) { continue; }
-                    var phoneApproved = allowReedstr && phoneApprovedLabels.test(label) && !/\bspguru\b/i.test(identity);
-                    if (trial || phoneApproved || !temporarilyDisabledSource.test(identity)) {
+                    if (trial || normallyVisibleSource(regularLink, label, identity)) {
                         sources.push({url:url, label:trial ? 'Matchora · тест MSX' : label, detail:detail, group:sourceGroup});
                     }
                 }

@@ -10,6 +10,9 @@
 /* Source groups mirror the feed/language labels from the schedule. */
 .source-group-title{margin:14px 0 4px;color:#64e6bc;font-size:14px;letter-spacing:.08em;text-transform:uppercase}.source-group-title:first-child{margin-top:0}
 #nativeVideo{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;background:#000;object-fit:contain;border:0}
+.source-test-marker{display:inline-flex;align-items:center;justify-content:center;min-width:1.55em;height:1.55em;margin-right:.5em;border-radius:.35em;background:#142331;font-weight:700;vertical-align:middle}
+.source-test-marker.visible-in-normal{color:#70edba}
+.source-test-marker.hidden-in-normal{color:#ff8e9b}
 .card.match-card.match-returned{border-color:#64e6bc;box-shadow:inset 4px 0 #64e6bc}
 #playerTouchGuard{position:absolute;inset:0;z-index:2;background:transparent;cursor:pointer}
 .msx-playback #playerbar.wcaster-mobile{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:nowrap;gap:8px;top:0;padding:8px 10px;background:transparent;pointer-events:none}
