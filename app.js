@@ -28,6 +28,7 @@
     var hideTimer;
     var savedFocus;
     var sourceFocus;
+    var savedSourceScrollTop = 0;
     var savedListScrollTop = 0;
     var savedMatchPageTop = 0;
     var savedMatchLeagueKey = null;
@@ -382,6 +383,7 @@
                 }
                 var sourceButton = document.createElement('button');
                 sourceButton.className = 'source card' + (index === 0 ? ' primary' : '');
+                sourceButton.sourceRef = source;
                 var sourceLabel = source.label || 'Источник ' + (index + 1);
                 if (HockeyData.phoneSourceTrial) { addTestSourceMarker(sourceButton, source, sourceLabel); }
                 else { sourceButton.textContent = (index === 0 ? '▶ ' : '') + sourceLabel; }
@@ -448,6 +450,26 @@
             noSources.textContent = 'Источники ещё не опубликованы.';
             sourceList.appendChild(noSources);
         }
+    }
+    function focusSource(source, scrollTop) {
+        if (!source) { return false; }
+        var list = element('sourceList');
+        var buttons = list.querySelectorAll('button');
+        for (var index = 0; index < buttons.length; index += 1) {
+            var button = buttons[index];
+            var ref = button.sourceRef;
+            if (!ref || (ref !== source && (!source.url || ref.url !== source.url || ref.label !== source.label || ref.group !== source.group))) { continue; }
+            try { button.focus({preventScroll:true}); } catch (error) { button.focus(); }
+            list.scrollTop = scrollTop;
+            if (button.getBoundingClientRect && list.getBoundingClientRect && button.scrollIntoView) {
+                var item = button.getBoundingClientRect(), view = list.getBoundingClientRect();
+                if (item.top < view.top || item.bottom > view.bottom) {
+                    try { button.scrollIntoView({block:'nearest'}); } catch (error) { button.scrollIntoView(false); }
+                }
+            }
+            return true;
+        }
+        return false;
     }
     function focusFirst() {
         var first = selectedGame ? element('sourceList').querySelector('button') : element('list').querySelector('button');
@@ -738,6 +760,7 @@
         if (!playing) {
             sourceFocus = document.activeElement;
             playbackGame = selectedGame;
+            savedSourceScrollTop = element('sourceList').scrollTop || 0;
         }
         stop(); selectedSource = source; playing = true; playerMenuOpened = false;
         syncAndroidMsxHistory();
@@ -792,6 +815,7 @@
     }
     function returnToSources() {
         var gameToRestore = selectedGame || playbackGame;
+        var sourceToRestore = selectedSource;
         stop();
         if (!gameToRestore) {
             focusFirst();
@@ -801,7 +825,7 @@
         playbackGame = null;
         activeLeagueKey = null;
         render();
-        focusFirst();
+        if (!focusSource(sourceToRestore, savedSourceScrollTop)) { focusFirst(); }
     }
     function returnToMatchList(allLeagues) {
         var match = selectedGame || lastSelectedGame;
