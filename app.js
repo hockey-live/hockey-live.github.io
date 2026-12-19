@@ -14,6 +14,7 @@
     var firstFilterTapAt = 0;
     var activeLeagueKey = null;
     var busy = false;
+    var scheduleUpdateLabel = '';
     var playing = false;
     var nativePlayer = false;
     var nativeVideo = null;
@@ -79,12 +80,11 @@
         } catch (error) { if (failure) { failure(error); } }
     }
     function scheduleStatus(html, origin) {
-        var text = games.length + ' матчей';
-        if (origin !== 'snapshot') { return text + ' · Обновлено ' + new Date().toLocaleTimeString(); }
+        if (origin !== 'snapshot') { return 'Обновлено ' + new Date().toLocaleTimeString(); }
         var stamp = /hockey-live-schedule-updated:([^\s<]+)/.exec(html);
         var updated = stamp && new Date(stamp[1]);
-        if (!updated || isNaN(updated.getTime())) { return text + ' · Копия с GitHub, дата неизвестна'; }
-        return text + ' · Расписание от ' + updated.toLocaleString() +
+        if (!updated || isNaN(updated.getTime())) { return 'Копия с GitHub, дата неизвестна'; }
+        return 'Расписание от ' + updated.toLocaleString() +
             (Date.now() - updated.getTime() > 1800000 ? ' · Копия могла устареть' : '');
     }
     function tryEmbeddedSound() {
@@ -233,6 +233,17 @@
             }
         }
     }
+    function visibleScheduleGames() {
+        return games.filter(function (game) {
+            return passesScheduleFilter(game) && (activeLeagueKey === null || String(game.leagueKey) === String(activeLeagueKey));
+        });
+    }
+    function visibleScheduleStatus(count, updateLabel) {
+        var last = count % 10, lastTwo = count % 100;
+        var unit = last === 1 && lastTwo !== 11 ? 'матч'
+            : last >= 2 && last <= 4 && !(lastTwo >= 12 && lastTwo <= 14) ? 'матча' : 'матчей';
+        return count + ' ' + unit + (updateLabel ? ' · ' + updateLabel : '');
+    }
     function renderSelectedLeagueMenu() {
         var leagueButtons = element('leagueButtons');
         var seen = {};
@@ -338,11 +349,8 @@
             element('featuredKicker').textContent = 'ХОККЕЙ НА БОЛЬШОМ ЭКРАНЕ';
             element('heading').textContent = 'Расписание матчей';
             var groups = [];
-            var visibleCount = 0;
-            games.forEach(function (game) {
-                if (!passesScheduleFilter(game)) { return; }
-                if (activeLeagueKey !== null && String(game.leagueKey) !== String(activeLeagueKey)) { return; }
-                visibleCount += 1;
+            var visibleGames = visibleScheduleGames();
+            visibleGames.forEach(function (game) {
                 var group = null;
                 for (var groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
                     if (groups[groupIndex].key === game.leagueKey) { group = groups[groupIndex]; break; }
@@ -350,7 +358,7 @@
                 if (!group) { group = {key:game.leagueKey, title:game.league, games:[]}; groups.push(group); }
                 group.games.push(game);
             });
-            status(visibleCount + ' матчей · Местное время ТВ (' + HockeyData.timezoneLabel() + ')');
+            status(visibleScheduleStatus(visibleGames.length, scheduleUpdateLabel));
             var allButton = document.createElement('button');
             allButton.className = 'league-button' + (activeLeagueKey === null ? ' active' : '');
             allButton.setAttribute('data-league-key', '');
@@ -463,7 +471,8 @@
             lastScheduleClock = Date.now();
             selectedGame = null; playbackGame = null; activeLeagueKey = null;
             lastSelectedGame = null; lastMatchFocus = null; savedMatchLeagueKey = null; savedListScrollTop = 0; savedMatchPageTop = 0;
-            render(); status(scheduleStatus(html, origin)); focusFirst();
+            scheduleUpdateLabel = scheduleStatus(html, origin);
+            render(); focusFirst();
         });
     }
     function hidePlayerBar(manual) {
@@ -951,7 +960,7 @@
     element('filter').onclick = function () {
         if (enterTestOnRapidFilterTap(Date.now())) { return; }
         sourcesOnly = !sourcesOnly; selectedGame = null; activeLeagueKey = null;
-        element('list').scrollTop = 0; render(); status(games.length + ' матчей · Местное время телевизора (' + HockeyData.timezoneLabel() + ')'); focusFirst();
+        element('list').scrollTop = 0; render(); focusFirst();
     };
     element('help').onclick = function () { showModal('Контакты / Contact', 'Вопросы, ошибки, предложения и реклама:\nQuestions, bug reports, feedback and advertising:\n\nhockeylive.app@gmail.com'); };
     element('dismiss').onclick = dismiss;
