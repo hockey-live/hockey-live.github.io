@@ -7,6 +7,9 @@
     var playbackGame = null;
     var selectedSource = null;
     var sourcesOnly = true;
+    var filterTapCount = 0;
+    var lastFilterTapAt = 0;
+    var firstFilterTapAt = 0;
     var activeLeagueKey = null;
     var busy = false;
     var playing = false;
@@ -623,6 +626,10 @@
         element('playerTitle').textContent = selectedGame.title + ' · ' + source.label;
         element('playerStatus').textContent = 'Подключение к источнику…';
         element('hidePlayerMenu').focus(); showPlayerBar();
+        if (source.testListedOnly) {
+            playerError('Источник есть в расписании, но его плеер не поддерживается внутри MSX.');
+            return;
+        }
         if (/\.(m3u8|mp4|mpd)(\?|$)/i.test(source.url)) { direct(source.url, token); return; }
         var quickTarget = source.testTarget || HockeyData.playerFromLink(source.url);
         if (quickTarget) {
@@ -853,7 +860,24 @@
         }
     }
     element('refresh').onclick = load;
-    element('filter').onclick = function () { sourcesOnly = !sourcesOnly; selectedGame = null; activeLeagueKey = null; element('list').scrollTop = 0; render(); status(games.length + ' матчей · Местное время телевизора (' + HockeyData.timezoneLabel() + ')'); focusFirst(); };
+    function enterTestOnRapidFilterTap(now) {
+        if (!HockeyData.isMobile || HockeyData.phoneSourceTrial) { return false; }
+        if (!filterTapCount || now - lastFilterTapAt > 700 || now - firstFilterTapAt > 2600) {
+            filterTapCount = 0;
+            firstFilterTapAt = now;
+        }
+        lastFilterTapAt = now;
+        filterTapCount += 1;
+        if (filterTapCount < 5) { return false; }
+        filterTapCount = 0;
+        window.location.replace('index.html?phone-test=1');
+        return true;
+    }
+    element('filter').onclick = function () {
+        if (enterTestOnRapidFilterTap(Date.now())) { return; }
+        sourcesOnly = !sourcesOnly; selectedGame = null; activeLeagueKey = null;
+        element('list').scrollTop = 0; render(); status(games.length + ' матчей · Местное время телевизора (' + HockeyData.timezoneLabel() + ')'); focusFirst();
+    };
     element('help').onclick = function () { showModal('Контакты / Contact', 'Вопросы, ошибки, предложения и реклама:\nQuestions, bug reports, feedback and advertising:\n\nhockeylive.app@gmail.com'); };
     element('dismiss').onclick = dismiss;
     element('exit').onclick = function () { if (window.tizen) { tizen.application.getCurrentApplication().exit(); } else if (historyGuard) { historyGuard = false; history.go(-2); } else { dismiss(); } };
@@ -927,18 +951,11 @@
         ['MediaPlayPause', 'MediaPlay', 'MediaPause'].forEach(function (key) { try { tizen.tvinputdevice.registerKey(key); } catch (error) {} });
     }
     function setupMobileTrial() {
-        if (!HockeyData.isMobile) { return; }
+        if (!HockeyData.isMobile || !HockeyData.phoneSourceTrial) { return; }
         var button = element('phoneTrial');
-        var active = HockeyData.phoneSourceTrial;
         button.className = '';
-        button.setAttribute('aria-pressed', active ? 'true' : 'false');
-        if (active) {
-            button.textContent = 'Тест: вкл';
-            element('filter').className = 'hidden';
-        }
-        button.onclick = function () {
-            window.location.replace(active ? 'index.html' : 'index.html?phone-test=1');
-        };
+        element('filter').className = 'hidden';
+        button.onclick = function () { window.location.replace('index.html'); };
     }
     setupMobileTrial();
     function clock() { var now = new Date(); element('clock').textContent = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + ' · ' + uiVersion; }

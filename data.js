@@ -32,9 +32,9 @@
     var allowReedstr = recognizedPhone();
     var phoneSourceTrial = allowReedstr && /(?:^|[?&])phone-test=1(?:&|$)/.test(window.location.search || '');
     var phoneApprovedLabels = /^(?:mtchor|lovecdn|vidcdn)$/i;
-    var phoneTrialLabels = /^(?:rutube|slevel)$/i;
+    var mobilePlayerOverrides = /^(?:rutube|slevel)$/i;
     function mobileTrialTarget(label, url) {
-        if (!phoneSourceTrial || !phoneTrialLabels.test(label) || url.indexOf(base) !== 0) { return null; }
+        if (!phoneSourceTrial || !mobilePlayerOverrides.test(label) || url.indexOf(base) !== 0) { return null; }
         var target = playerFromLink(url);
         if (!target || target.type !== 'embedded') { return null; }
         if (/^slevel$/i.test(label) && /^https:\/\/embedded\.slevel\.ru\/translations\//i.test(target.url)) { return target; }
@@ -263,18 +263,25 @@
                     continue;
                 }
                 if (linkNode.nodeType !== 1 || linkNode.tagName.toLowerCase() !== 'a') { continue; }
-                var url = absolute(linkNode.getAttribute('href'));
-                if (url && (url.indexOf(base) === 0 || /^https:\/\/sportplus\.watch\/hockey\//i.test(url))) {
+                var rawLink = clean(linkNode.getAttribute('href'));
+                var url = absolute(rawLink);
+                var regularLink = url && (url.indexOf(base) === 0 || /^https:\/\/sportplus\.watch\/hockey\//i.test(url));
+                if (phoneSourceTrial && url && rawLink && !/^[#?]|^(?!https?:)[a-z][a-z0-9+.-]*:/i.test(rawLink)) {
+                    var testLabel = clean(linkNode.textContent);
+                    if (testLabel) {
+                        var testTarget = mobileTrialTarget(testLabel, url);
+                        var testListedOnly = !regularLink || (mobilePlayerOverrides.test(testLabel) && !testTarget);
+                        sources.push({url:url, label:testLabel, detail:clean(linkNode.getAttribute('title')),
+                            group:sourceGroup, testTarget:testTarget, testListedOnly:testListedOnly});
+                    }
+                    continue;
+                }
+                if (!phoneSourceTrial && regularLink) {
                     var label = clean(linkNode.textContent);
                     var detail = clean(linkNode.getAttribute('title'));
                     var trial = khlTrialSource(league, label, url);
                     var identity = label + ' ' + detail + ' ' + url;
                     if (!allowReedstr && reedstrSource.test(identity)) { continue; }
-                    if (phoneSourceTrial) {
-                        var testTarget = /\bspguru\b/i.test(identity) ? null : mobileTrialTarget(label, url);
-                        if (testTarget) { sources.push({url:url, label:label, detail:detail, group:sourceGroup, testTarget:testTarget}); }
-                        continue;
-                    }
                     var phoneApproved = allowReedstr && phoneApprovedLabels.test(label) && !/\bspguru\b/i.test(identity);
                     if (trial || phoneApproved || !temporarilyDisabledSource.test(identity)) {
                         sources.push({url:url, label:trial ? 'Matchora · тест MSX' : label, detail:detail, group:sourceGroup});
