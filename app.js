@@ -17,6 +17,8 @@
     var savedFocus;
     var sourceFocus;
     var savedListScrollTop = 0;
+    var savedMatchPageTop = 0;
+    var savedMatchLeagueKey = null;
     var lastMatchFocus = null;
     var lastSelectedGame = null;
     var cancelSource;
@@ -196,12 +198,7 @@
         allButton.className = 'league-button';
         allButton.setAttribute('data-league-key', '');
         allButton.textContent = 'Все матчи';
-        allButton.onclick = function () {
-            selectedGame = null;
-            activeLeagueKey = null;
-            render();
-            focusFirst();
-        };
+        allButton.onclick = function () { returnToMatchList(true); };
         leagueButtons.appendChild(allButton);
         games.forEach(function (game) {
             if (!passesScheduleFilter(game) || seen[game.leagueKey]) { return; }
@@ -319,10 +316,16 @@
                 group.games.forEach(function (game) {
                     var gameButton = addCard(game.league + ' · ' + HockeyData.localTime(game.time) + ' ' + HockeyData.timezoneLabel() + ' · ' + game.sources.length + ' источников', game.title, function () {
                         savedListScrollTop = list.scrollTop;
+                        savedMatchPageTop = window.pageYOffset || 0;
+                        savedMatchLeagueKey = activeLeagueKey;
                         lastSelectedGame = game;
                         selectedGame = game; render(); focusFirst();
                     }, cards);
                     gameButton.className += ' match-card';
+                    if (game === lastSelectedGame) {
+                        gameButton.className += ' match-returned';
+                        gameButton.setAttribute('aria-current', 'true');
+                    }
                     gameButton.gameRef = game;
                 });
             });
@@ -343,11 +346,23 @@
         (first || element('leagueButtons').querySelector('button') || element('refresh')).focus();
     }
     function focusGame(game) {
-        var cards = element('list').querySelectorAll('.card');
+        var list = element('list');
+        var cards = list.querySelectorAll('.card');
         for (var index = 0; index < cards.length; index += 1) {
             if (cards[index].gameRef === game) {
-                cards[index].focus();
-                lastMatchFocus = cards[index];
+                var card = cards[index];
+                try { card.focus({preventScroll:true}); } catch (error) { card.focus(); }
+                var itemRect = card.getBoundingClientRect(), listRect = list.getBoundingClientRect();
+                if (itemRect.top < listRect.top || itemRect.bottom > listRect.bottom) {
+                    var viewport = listRect.bottom - listRect.top;
+                    list.scrollTop += itemRect.top - listRect.top - Math.max(0, (viewport - (itemRect.bottom - itemRect.top)) / 2);
+                }
+                itemRect = card.getBoundingClientRect();
+                var viewHeight = window.innerHeight || document.documentElement.clientHeight;
+                if ((itemRect.top < 0 || itemRect.bottom > viewHeight) && typeof card.scrollIntoView === 'function') {
+                    try { card.scrollIntoView({block:'nearest', inline:'nearest'}); } catch (error) { card.scrollIntoView(false); }
+                }
+                lastMatchFocus = card;
                 return;
             }
         }
@@ -373,6 +388,7 @@
             try { games = HockeyData.parseSchedule(html); }
             catch (parseError) { status(parseError.message); return; }
             selectedGame = null; playbackGame = null; activeLeagueKey = null;
+            lastSelectedGame = null; lastMatchFocus = null; savedMatchLeagueKey = null; savedListScrollTop = 0; savedMatchPageTop = 0;
             render(); status(scheduleStatus(html, origin)); focusFirst();
         });
     }
@@ -657,6 +673,15 @@
         render();
         focusFirst();
     }
+    function returnToMatchList(allLeagues) {
+        var match = selectedGame || lastSelectedGame;
+        selectedGame = null; playbackGame = null;
+        activeLeagueKey = allLeagues ? null : savedMatchLeagueKey;
+        render();
+        element('list').scrollTop = savedListScrollTop;
+        if (typeof window.scrollTo === 'function') { window.scrollTo(0, savedMatchPageTop); }
+        focusGame(match);
+    }
     function back() {
         // Samsung can deliver one Back press through both the iframe bridge
         // and the application-level tizenhwkey/keydown handlers. Treat the
@@ -671,12 +696,7 @@
             return;
         }
         if (selectedGame) {
-            selectedGame = null; playbackGame = null;
-            activeLeagueKey = null;
-            render();
-            element('list').scrollTop = savedListScrollTop;
-            status(games.length + ' матчей · Местное время телевизора (' + HockeyData.timezoneLabel() + ')');
-            focusGame(lastSelectedGame);
+            returnToMatchList(false);
             return;
         }
         if (document.activeElement && document.activeElement.gameRef) {
