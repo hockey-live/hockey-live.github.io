@@ -224,7 +224,7 @@
             var reveal = scheduledStart(game.time, anchor) - liveLeadMs;
             return game.sources.length > 0 && reveal > previous && reveal <= now;
         })) { return; }
-        if (selectedGame) { renderSelectedLeagueMenu(); return; }
+        if (selectedGame) { renderLeagueMenu(); return; }
         var active = document.activeElement;
         var focusedGame = active && active.gameRef;
         var leagueKey = active && active.classList && active.classList.contains('league-button') ? active.getAttribute('data-league-key') : null;
@@ -250,21 +250,26 @@
             : last >= 2 && last <= 4 && !(lastTwo >= 12 && lastTwo <= 14) ? 'матча' : 'матчей';
         return count + ' ' + unit + (updateLabel ? ' · ' + updateLabel : '');
     }
-    function renderSelectedLeagueMenu() {
+    function renderLeagueMenu() {
         var leagueButtons = element('leagueButtons');
+        var scrollLeft = leagueButtons.scrollLeft;
+        var selectedLeague = selectedGame ? selectedGame.leagueKey : activeLeagueKey;
         var seen = {};
         leagueButtons.textContent = '';
         var allButton = document.createElement('button');
-        allButton.className = 'league-button';
+        allButton.className = 'league-button' + (selectedLeague === null ? ' active' : '');
         allButton.setAttribute('data-league-key', '');
         allButton.textContent = 'Все матчи';
-        allButton.onclick = function () { returnToMatchList(true); };
+        allButton.onclick = function () {
+            if (selectedGame) { returnToMatchList(true); return; }
+            activeLeagueKey = null; element('list').scrollTop = 0; render(); focusFirst();
+        };
         leagueButtons.appendChild(allButton);
         games.forEach(function (game) {
             if (!passesScheduleFilter(game) || seen[game.leagueKey]) { return; }
             seen[game.leagueKey] = true;
             var leagueButton = document.createElement('button');
-            leagueButton.className = 'league-button' + (String(game.leagueKey) === String(selectedGame.leagueKey) ? ' active' : '');
+            leagueButton.className = 'league-button' + (String(game.leagueKey) === String(selectedLeague) ? ' active' : '');
             leagueButton.setAttribute('data-league-key', game.leagueKey);
             leagueButton.textContent = game.league;
             leagueButton.onclick = function () {
@@ -275,6 +280,7 @@
             };
             leagueButtons.appendChild(leagueButton);
         });
+        leagueButtons.scrollLeft = scrollLeft;
     }
     function sourceCountText(count) {
         var last = count % 10, lastTwo = count % 100;
@@ -310,14 +316,12 @@
     function render() {
         var list = element('list');
         var sourceList = element('sourceList');
-        var leagueButtons = element('leagueButtons');
         element('refresh').textContent = selectedGame ? 'Назад' : 'Обновить';
         var filter = element('filter');
         filter.className = selectedGame || HockeyData.phoneSourceTrial ? 'hidden' : '';
         filter.textContent = sourcesOnly ? 'Расписание' : 'В эфире';
         list.textContent = '';
         sourceList.textContent = '';
-        leagueButtons.textContent = '';
         list.className = selectedGame ? 'hidden' : 'league-list';
         var sourcePanel = element('sourcePanel');
         var scheduleArea = list.parentNode;
@@ -353,7 +357,7 @@
                 sourceButton.onclick = function () { play(source); };
                 sourceList.appendChild(sourceButton);
             });
-            renderSelectedLeagueMenu();
+            renderLeagueMenu();
         } else {
             element('featuredKicker').textContent = 'ХОККЕЙ НА БОЛЬШОМ ЭКРАНЕ';
             element('heading').textContent = 'Расписание матчей';
@@ -368,23 +372,8 @@
                 group.games.push(game);
             });
             status(visibleScheduleStatus(visibleGames.length, scheduleUpdateLabel));
-            var allButton = document.createElement('button');
-            allButton.className = 'league-button' + (activeLeagueKey === null ? ' active' : '');
-            allButton.setAttribute('data-league-key', '');
-            allButton.textContent = 'Все матчи';
-            allButton.onclick = function () { activeLeagueKey = null; element('list').scrollTop = 0; render(); focusFirst(); };
-            leagueButtons.appendChild(allButton);
+            renderLeagueMenu();
             groups.forEach(function (group, groupIndex) {
-                var leagueButton = document.createElement('button');
-                leagueButton.className = 'league-button' + (activeLeagueKey === group.key ? ' active' : '');
-                leagueButton.setAttribute('data-league-key', group.key);
-                leagueButton.textContent = group.title;
-                leagueButton.onclick = function () {
-                    activeLeagueKey = group.key;
-                    render();
-                    focusLeagueSection(group.key);
-                };
-                leagueButtons.appendChild(leagueButton);
                 var section = document.createElement('section');
                 section.className = 'league-section';
                 section.setAttribute('data-league-key', group.key);
