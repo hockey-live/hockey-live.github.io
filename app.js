@@ -18,6 +18,7 @@
     var lastScheduleHtml = null;
     var androidTouchSeen = false;
     var msxReturnTimer = null;
+    var androidHistoryGuard = false;
     var playing = false;
     var nativePlayer = false;
     var nativeVideo = null;
@@ -172,13 +173,13 @@
     function element(identifier) { return document.getElementById(identifier); }
     function status(text) { element('status').textContent = text; }
     var modalConfirmAction = null;
-    function showModal(title, text, canExit, confirmAction) {
+    function showModal(title, text, canExit, confirmAction, useExitLabels) {
         modalConfirmAction = confirmAction || null;
         savedFocus = document.activeElement;
         element('modalTitle').textContent = title;
         element('modalText').textContent = text;
-        element('dismiss').textContent = modalConfirmAction ? 'Нет' : 'Понятно';
-        element('exit').textContent = modalConfirmAction ? 'Да' : 'Выйти';
+        element('dismiss').textContent = modalConfirmAction && !useExitLabels ? 'Нет' : 'Понятно';
+        element('exit').textContent = modalConfirmAction && !useExitLabels ? 'Да' : 'Выйти';
         element('exit').className = canExit || modalConfirmAction ? '' : 'hidden';
         element('modal').className = '';
         element('dismiss').focus();
@@ -322,8 +323,6 @@
         var filter = element('filter');
         filter.className = selectedGame || HockeyData.phoneSourceTrial ? 'hidden' : '';
         filter.textContent = sourcesOnly ? 'Расписание' : 'В эфире';
-        var msxHome = element('msxHome');
-        if (msxHome) { msxHome.className = !selectedGame && launchedFromMsxAndroid() ? '' : 'hidden'; }
         list.textContent = '';
         sourceList.textContent = '';
         list.className = selectedGame ? 'hidden' : 'league-list';
@@ -781,7 +780,7 @@
         lastBackAt = now;
         if (element('modal').className !== 'hidden') { dismiss(); return; }
         if (playing) {
-            if (playerInput) { exitPlayerInput(true); return; }
+            if (playerInput && !launchedFromMsxAndroid()) { exitPlayerInput(true); return; }
             returnToSources();
             return;
         }
@@ -1012,18 +1011,45 @@
         var before = window.location.href;
         var menu = 'content:request:interaction:init@https://hockey-live.github.io/launcher/plugin.html';
         var target = 'https://msx.benzac.de/?start=' + encodeURIComponent(menu);
-        if (window.history && history.length > 1 && typeof history.back === 'function') {
+        var skipGuard = androidHistoryGuard && history.state && history.state.hockeyLiveAndroid === 'guard';
+        var stepsBack = skipGuard ? 2 : 1;
+        if (window.history && history.length > stepsBack && typeof history.back === 'function') {
             msxReturnTimer = setTimeout(function () {
                 msxReturnTimer = null;
                 if (window.location.href === before && !document.hidden) { window.location.replace(target); }
             }, 750);
-            history.back();
+            if (skipGuard && typeof history.go === 'function') { history.go(-2); }
+            else { history.back(); }
         } else { window.location.replace(target); }
     }
+    function androidMsxHasInnerScreen() {
+        return playing || !!selectedGame || element('modal').className !== 'hidden';
+    }
+    function showAndroidMsxExit() {
+        showModal('Выйти из Hockey Live?', 'Вы можете вернуться к расписанию или закрыть приложение.', true, goToMsxTiles, true);
+    }
     function androidMsxRootBack(event) {
-        if ((!HockeyData.isAndroidRemote && !launchedFromMsxAndroid()) || playing || selectedGame || activeLeagueKey !== null || element('modal').className !== 'hidden') { return false; }
-        if (launchedFromMsxAndroid()) { event.preventDefault(); goToMsxTiles(); }
+        var fromMsx = launchedFromMsxAndroid();
+        if ((!HockeyData.isAndroidRemote && !fromMsx) || androidMsxHasInnerScreen() || (!fromMsx && activeLeagueKey !== null)) { return false; }
+        if (fromMsx) { event.preventDefault(); showAndroidMsxExit(); }
         return true;
+    }
+    function setupAndroidMsxHistory() {
+        if (!launchedFromMsxAndroid() || androidHistoryGuard || !window.history || !history.pushState) { return; }
+        try {
+            if (!history.state || history.state.hockeyLiveAndroid !== 'guard') {
+                history.replaceState({hockeyLiveAndroid:'base'}, '');
+                history.pushState({hockeyLiveAndroid:'guard'}, '');
+            }
+            androidHistoryGuard = true;
+        } catch (error) { return; }
+        window.addEventListener('popstate', function (event) {
+            if (!androidHistoryGuard || !event.state || event.state.hockeyLiveAndroid !== 'base') { return; }
+            var hasInnerScreen = androidMsxHasInnerScreen();
+            history.pushState({hockeyLiveAndroid:'guard'}, '');
+            if (hasInnerScreen) { back(); }
+            else { showAndroidMsxExit(); }
+        });
     }
     function recognizeAndroidRemoteKey(event, key) {
         if (key < 37 || key > 40 || event.isTrusted === false || androidTouchSeen || !HockeyData.promoteAndroidRemote ||
@@ -1046,8 +1072,6 @@
     }
     document.addEventListener('touchstart', function () { androidTouchSeen = true; }, true);
     window.addEventListener('pagehide', function () { clearTimeout(msxReturnTimer); msxReturnTimer = null; });
-    var msxHomeButton = element('msxHome');
-    if (msxHomeButton) { msxHomeButton.onclick = goToMsxTiles; }
     document.addEventListener('keydown', function (event) {
         var key = event.keyCode || event.which;
         recognizeAndroidRemoteKey(event, key);
@@ -1130,6 +1154,7 @@
         };
     }
     setupMobileTrial();
+    setupAndroidMsxHistory();
     function clock() {
         var now = new Date();
         element('clock').textContent = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
