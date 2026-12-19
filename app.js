@@ -17,8 +17,10 @@
     var scheduleUpdateLabel = '';
     var lastScheduleHtml = null;
     var androidTouchSeen = false;
-    var msxReturnTimer = null;
-    var androidHistoryGuard = false;
+    var androidHistoryReady = false;
+    var androidHistoryDepth = 0;
+    var androidHistoryTarget = null;
+    var handlingAndroidPop = false;
     var playing = false;
     var nativePlayer = false;
     var nativeVideo = null;
@@ -195,11 +197,13 @@
         element('exit').textContent = modalConfirmAction && !useExitLabels ? 'Да' : 'Выйти';
         element('exit').className = canExit || modalConfirmAction ? '' : 'hidden';
         element('modal').className = '';
+        syncAndroidMsxHistory();
         element('dismiss').focus();
     }
     function dismiss() {
         modalConfirmAction = null;
         element('modal').className = 'hidden';
+        syncAndroidMsxHistory();
         if (savedFocus && document.body.contains(savedFocus)) { savedFocus.focus(); }
     }
     function addCard(meta, title, action, container) {
@@ -330,6 +334,7 @@
         button.setAttribute('aria-label', label + (source.normalVisible ? ', виден в обычном режиме' : ', скрыт в обычном режиме'));
     }
     function render() {
+        syncAndroidMsxHistory();
         var list = element('list');
         var sourceList = element('sourceList');
         element('refresh').textContent = selectedGame ? 'Назад' : 'Обновить';
@@ -714,6 +719,7 @@
             playbackGame = selectedGame;
         }
         stop(); selectedSource = source; playing = true; playerMenuOpened = false;
+        syncAndroidMsxHistory();
         var token = generation;
         element('app').className = 'hidden';
         element('playback').className = window.tizen ? '' : 'msx-playback';
@@ -1033,47 +1039,51 @@
         app.style.height = androidTvScale < 1 ? (window.innerHeight / androidTvScale) + 'px' : '';
     }
     window.addEventListener('resize', fitAndroidTvLayout);
-    function goToMsxTiles() {
-        if (!launchedFromMsxAndroid() || msxReturnTimer !== null) { return; }
-        var before = window.location.href;
-        var menu = 'content:request:interaction:init@https://hockey-live.github.io/launcher/plugin.html';
-        var target = 'https://msx.benzac.de/?start=' + encodeURIComponent(menu);
-        var skipGuard = androidHistoryGuard && history.state && history.state.hockeyLiveAndroid === 'guard';
-        var stepsBack = skipGuard ? 2 : 1;
-        if (window.history && history.length > stepsBack && typeof history.back === 'function') {
-            msxReturnTimer = setTimeout(function () {
-                msxReturnTimer = null;
-                if (window.location.href === before && !document.hidden) { window.location.replace(target); }
-            }, 750);
-            if (skipGuard && typeof history.go === 'function') { history.go(-2); }
-            else { history.back(); }
-        } else { window.location.replace(target); }
+    function androidScreenDepth() {
+        return (selectedGame ? 1 : 0) + (playing ? 1 : 0) + (element('modal').className === 'hidden' ? 0 : 1);
     }
-    function androidMsxHasInnerScreen() {
-        return playing || !!selectedGame || element('modal').className !== 'hidden';
+    function syncAndroidMsxHistory() {
+        if (!androidHistoryReady || handlingAndroidPop || androidHistoryTarget !== null) { return; }
+        var next = androidScreenDepth();
+        try {
+            if (next > androidHistoryDepth) {
+                for (var depth = androidHistoryDepth + 1; depth <= next; depth += 1) {
+                    window.history.pushState({hockeyLiveAndroid:depth}, '');
+                }
+                androidHistoryDepth = next;
+            } else if (next < androidHistoryDepth) {
+                androidHistoryTarget = next;
+                window.history.go(next - androidHistoryDepth);
+            }
+        } catch (error) { androidHistoryTarget = null; }
     }
-    function androidMsxRootBack(event) {
+    function androidMsxRootBack() {
         var fromMsx = launchedFromMsxAndroid();
-        if ((!HockeyData.isAndroidRemote && !fromMsx) || androidMsxHasInnerScreen() || (!fromMsx && activeLeagueKey !== null)) { return false; }
-        if (fromMsx) { event.preventDefault(); event.stopPropagation(); goToMsxTiles(); }
-        return true;
+        return (HockeyData.isAndroidRemote || fromMsx) && androidScreenDepth() === 0 && (fromMsx || activeLeagueKey === null);
     }
     function setupAndroidMsxHistory() {
-        if (!launchedFromMsxAndroid() || androidHistoryGuard || !window.history || !history.pushState) { return; }
+        if (!launchedFromMsxAndroid() || androidHistoryReady || !window.history || !window.history.pushState || !window.history.go) { return; }
         try {
-            if (!history.state || history.state.hockeyLiveAndroid !== 'guard') {
-                history.replaceState({hockeyLiveAndroid:'base'}, '');
-                history.pushState({hockeyLiveAndroid:'guard'}, '');
-            }
-            androidHistoryGuard = true;
+            window.history.replaceState({hockeyLiveAndroid:0}, '');
+            androidHistoryReady = true;
         } catch (error) { return; }
         window.addEventListener('popstate', function (event) {
-            if (!androidHistoryGuard || msxReturnTimer !== null || !event.state || event.state.hockeyLiveAndroid !== 'base') { return; }
-            var hasInnerScreen = androidMsxHasInnerScreen();
-            history.pushState({hockeyLiveAndroid:'guard'}, '');
-            if (hasInnerScreen) { back(); }
-            else { goToMsxTiles(); }
+            var target = event.state && event.state.hockeyLiveAndroid;
+            if (typeof target !== 'number') { return; }
+            androidHistoryDepth = target;
+            androidHistoryTarget = null;
+            handlingAndroidPop = true;
+            try {
+                while (androidScreenDepth() > target) {
+                    if (element('modal').className !== 'hidden') { dismiss(); }
+                    else if (playing) { returnToSources(); }
+                    else if (selectedGame) { returnToMatchList(false); }
+                    else { break; }
+                }
+                lastBackAt = Date.now();
+            } finally { handlingAndroidPop = false; }
         });
+        syncAndroidMsxHistory();
     }
     function recognizeAndroidRemoteKey(event, key) {
         if (key < 37 || key > 40 || event.isTrusted === false || androidTouchSeen || !HockeyData.promoteAndroidRemote ||
@@ -1098,7 +1108,6 @@
         setupMobileTrial();
     }
     document.addEventListener('touchstart', function () { androidTouchSeen = true; }, true);
-    window.addEventListener('pagehide', function () { clearTimeout(msxReturnTimer); msxReturnTimer = null; });
     function isBackKey(event, key) {
         return key === 10009 || key === 461 || key === 27 || key === 8 || event.key === 'BrowserBack' || event.key === 'GoBack' ||
             ((HockeyData.isAndroid || HockeyData.isAndroidRemote) && (key === 4 || key === 166 || /^(?:Back|Escape|NavigateBack)$/.test(event.key || '')));
@@ -1108,7 +1117,7 @@
         recognizeAndroidRemoteKey(event, key);
         if (isBackKey(event, key)) {
             if (HockeyData.isAndroidRemote || launchedFromMsxAndroid()) { lastAndroidBackDown = Date.now(); }
-            if (!event.repeat && androidMsxRootBack(event)) { return; }
+            if (androidMsxRootBack()) { return; }
             event.preventDefault(); event.stopPropagation();
             if (!event.repeat) { back(); }
             return;
@@ -1129,7 +1138,7 @@
     document.addEventListener('keyup', function (event) {
         if ((!launchedFromMsxAndroid() && (!HockeyData.isAndroidRemote || !playing)) || !isBackKey(event, event.keyCode || event.which) ||
             Date.now() - lastAndroidBackDown < 800) { return; }
-        if (androidMsxRootBack(event)) { return; }
+        if (androidMsxRootBack()) { return; }
         event.preventDefault(); event.stopPropagation();
         back();
     }, true);
