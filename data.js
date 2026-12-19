@@ -17,7 +17,7 @@
     // Checked: lovecdn, kscope, and vidcdn play video without sound; hidden pending investigation.
     // Not checked yet (no available broadcasts): asiria, rutube; try again next time.
     // Other providers below were previously blocked after playback failures.
-    var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|plytvme|alieztv|mtchor|sportpl|fluidtv|tvkaista|ddlive|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm|spguru)(?:$|[^a-z0-9])/i;
+    var temporarilyDisabledSource = /(?:^|[^a-z0-9])(?:freestr|hlsst|xstream|streamc|plytvme|alieztv|mtchor|sportpl|fluidtv|tvkaista|ddlive|ppvst|timstr|lovecdn|kscope|vidcdn|asiria|rutube|vertex|nexast|korast|streamd|streammd|strmfr|xyzstr|embdm|spguru|tiesraides)(?:$|[^a-z0-9])/i;
     var reedstrSource = /(?:^|[^a-z0-9])reedstr(?:$|[^a-z0-9])/i;
     function recognizedPhone() {
         var nav = window.navigator || {};
@@ -32,22 +32,11 @@
     var allowReedstr = recognizedPhone();
     var phoneSourceTrial = allowReedstr && /(?:^|[?&])phone-test=1(?:&|$)/.test(window.location.search || '');
     var phoneApprovedLabels = /^(?:mtchor|lovecdn|vidcdn)$/i;
-    var phoneTrialLabels = /^(?:rutube|wcaster|slevel|tiesraides)$/i;
+    var phoneTrialLabels = /^(?:rutube|slevel)$/i;
     function mobileTrialTarget(label, url) {
         if (!phoneSourceTrial || !phoneTrialLabels.test(label) || url.indexOf(base) !== 0) { return null; }
-        if (/^tiesraides$/i.test(label)) {
-            var match = /^fr_stream440\.php\?channel=([^#]+)$/i.exec(url.slice(base.length));
-            if (!match) { return null; }
-            var input = match[1];
-            if (/^(?:%2f%2f|https?%3a)/i.test(input)) {
-                try { input = decodeURIComponent(input); } catch (error) { return null; }
-            }
-            var stream = absolute(input, base);
-            return /^https:\/\/live\.tiesraides\.lv\//i.test(stream) ? {type:'embedded', url:stream} : null;
-        }
         var target = playerFromLink(url);
         if (!target || target.type !== 'embedded') { return null; }
-        if (/^wcaster$/i.test(label) && /^https:\/\/www\.webcaster\.pro\/iframe\/feed\/start\//i.test(target.url)) { return target; }
         if (/^slevel$/i.test(label) && /^https:\/\/embedded\.slevel\.ru\/translations\//i.test(target.url)) { return target; }
         if (/^rutube$/i.test(label)) {
             var rutube = /^https:\/\/(?:www\.)?rutube\.ru\/(?:play\/embed|video)\/([a-f0-9]{32})(?:[/?#]|$)/i.exec(target.url);
