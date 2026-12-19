@@ -37,6 +37,7 @@
     var playerInput = false;
     var normalToggleLabel = element('togglePlayer').textContent;
     var lastBackAt = 0;
+    var lastAndroidPlaybackBackDown = -Infinity;
     var playerMenuOpened = false;
     var playerMenuHiddenManually = false;
     var embeddedAutoSoundTimer;
@@ -116,10 +117,22 @@
             try { frame.contentWindow.postMessage(messages[index], '*'); } catch (error) {}
         }
     }
-    function keepPlaybackFocus() {
-        if (playing && embeddedSoundActive && !touchWcaster && !playerInput && document.activeElement === element('webplayer')) {
-            element('hidePlayerMenu').focus();
+    function navigatePlayerFrame(frame, url) {
+        if (HockeyData.isAndroidRemote) {
+            // Avoid adding an iframe navigation in front of the MSX page's Back entry.
+            try {
+                frame.contentWindow.location.replace(url);
+                return;
+            } catch (error) {}
         }
+        frame.src = url;
+    }
+    function keepPlaybackFocus() {
+        if (!playing || !embeddedSoundActive || touchWcaster || playerInput) { return; }
+        var active = document.activeElement;
+        if (HockeyData.isAndroidRemote) {
+            if (!active || active === document.body || !element('playerbar').contains(active)) { element('closePlayer').focus(); }
+        } else if (active === element('webplayer')) { element('hidePlayerMenu').focus(); }
     }
     function exitPlayerInput(restore) {
         clearTimeout(playerInputTimer);
@@ -551,7 +564,7 @@
             element('webplayer').className = 'youtube-player';
             element('webplayer').style.cssText = 'top:0;left:0;width:100vw;height:100vh;';
             soundButton.className = '';
-            try { youtubePlayer = HockeyYouTube.connect(element('webplayer'), youtube, back); }
+            try { youtubePlayer = HockeyYouTube.connect(element('webplayer'), youtube, back, navigatePlayerFrame, keepPlaybackFocus); }
             catch (error) { playerError(error.message); }
             keepPlaybackFocus();
             return;
@@ -575,7 +588,6 @@
         if (!isVK) { element('togglePlayer').textContent = "Пуск в плеере"; }
         element('webplayer').className = '';
         element('webplayer').style.cssText = '';
-        element('webplayer').src = url;
         element('webplayer').onload = function () {
             if (playerInput) { return; }
             tryEmbeddedSound();
@@ -602,6 +614,8 @@
             }
             keepPlaybackFocus();
         };
+        navigatePlayerFrame(element('webplayer'), url);
+        keepPlaybackFocus();
         if (isVK) {
             soundButton.className = '';
             vkPlayer = HockeyVK.connect(element('webplayer'), function (message) {
@@ -618,7 +632,7 @@
         touchWcaster = false;
         exitPlayerInput(false);
         element('togglePlayer').textContent = normalToggleLabel;
-        element('webplayer').src = 'about:blank';
+        navigatePlayerFrame(element('webplayer'), 'about:blank');
         element('webplayer').className = 'hidden';
         element('playerStatus').textContent = message;
         showPlayerBar(); clearTimeout(hideTimer);
@@ -1072,10 +1086,15 @@
     }
     document.addEventListener('touchstart', function () { androidTouchSeen = true; }, true);
     window.addEventListener('pagehide', function () { clearTimeout(msxReturnTimer); msxReturnTimer = null; });
+    function isBackKey(event, key) {
+        return key === 10009 || key === 461 || key === 27 || key === 8 || event.key === 'BrowserBack' || event.key === 'GoBack' ||
+            ((HockeyData.isAndroid || HockeyData.isAndroidRemote) && (key === 4 || key === 166 || /^(?:Back|Escape|NavigateBack)$/.test(event.key || '')));
+    }
     document.addEventListener('keydown', function (event) {
         var key = event.keyCode || event.which;
         recognizeAndroidRemoteKey(event, key);
-        if (key === 10009 || key === 461 || key === 27 || key === 8 || ((HockeyData.isAndroid || HockeyData.isAndroidRemote) && key === 4) || event.key === 'BrowserBack' || event.key === 'GoBack') {
+        if (isBackKey(event, key)) {
+            if (HockeyData.isAndroidRemote && playing) { lastAndroidPlaybackBackDown = Date.now(); }
             if (!event.repeat && androidMsxRootBack(event)) { return; }
             event.preventDefault(); event.stopPropagation();
             if (!event.repeat) { back(); }
@@ -1093,6 +1112,12 @@
         if (key >= 37 && key <= 40) { event.preventDefault(); move(key); }
         if (key === 13 && !event.repeat && document.activeElement && document.activeElement.tagName === 'BUTTON') { event.preventDefault(); document.activeElement.click(); }
         if (playing && (key === 10252 || key === 415 || key === 19)) { event.preventDefault(); toggle(key); }
+    }, true);
+    document.addEventListener('keyup', function (event) {
+        if (!HockeyData.isAndroidRemote || !playing || !isBackKey(event, event.keyCode || event.which) ||
+            Date.now() - lastAndroidPlaybackBackDown < 800) { return; }
+        event.preventDefault(); event.stopPropagation();
+        back();
     }, true);
     // webOS may use history.back() instead of sending a key to the page.
     if (/webos|web0s|netcast/i.test(navigator.userAgent) && window.history && history.pushState) {

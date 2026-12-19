@@ -21,7 +21,7 @@
         if (/^UC[A-Za-z0-9_-]{22}$/.test(channel || '')) { return {channel:channel}; }
         return {invalid:true};
     }
-    function connect(frame, target, onBack) {
+    function connect(frame, target, onBack, navigateFrame, keepFocus) {
         if (target.invalid) { throw new Error('Не удалось определить видео YouTube.'); }
         var origin = 'https://www.youtube-nocookie.com';
         var session = Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -71,12 +71,14 @@
             }
         }
         window.addEventListener('message', receive);
-        frame.onload = startSound;
+        frame.onload = function () { startSound(); if (keepFocus) { keepFocus(); } };
         var query = target.video ? 'video_id=' + target.video : 'channel=' + target.channel;
         var embed = target.video ? target.video : 'live_stream';
         var pageOrigin = window.location && window.location.origin;
         if (/^https?:\/\//.test(pageOrigin || '')) { query += '&origin=' + encodeURIComponent(pageOrigin); }
-        frame.src = 'https://www.youtube-nocookie.com/embed/' + embed + '?' + query + '&autoplay=1&playsinline=1&controls=1&rel=0&enablejsapi=1&mute=0';
+        var url = 'https://www.youtube-nocookie.com/embed/' + embed + '?' + query + '&autoplay=1&playsinline=1&controls=1&rel=0&enablejsapi=1&mute=0';
+        if (navigateFrame) { navigateFrame(frame, url); }
+        else { frame.src = url; }
         soundTimer = setInterval(function () {
             if (++attempts > 40) { stopAutomaticSound(); return; }
             startSound();
