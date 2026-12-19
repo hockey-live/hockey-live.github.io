@@ -124,8 +124,8 @@
         }
     }
     function navigatePlayerFrame(frame, url) {
-        if (HockeyData.isAndroidRemote) {
-            // Avoid adding an iframe navigation in front of the MSX page's Back entry.
+        if (HockeyData.isAndroidRemote || androidTouchNavigation()) {
+            // Keep the embedded player from adding an extra Back step.
             try {
                 frame.contentWindow.location.replace(url);
                 return;
@@ -854,7 +854,7 @@
         lastBackAt = now;
         if (element('modal').className !== 'hidden') { dismiss(); return; }
         if (playing) {
-            if (playerInput && !launchedFromMsxAndroid()) { exitPlayerInput(true); return; }
+            if (playerInput && !launchedFromMsxAndroid() && !androidTouchNavigation()) { exitPlayerInput(true); return; }
             returnToSources();
             return;
         }
@@ -1080,6 +1080,9 @@
     function launchedFromMsxAndroid() {
         return (HockeyData.isAndroid || HockeyData.isAndroidRemote) && /(?:^|[?&])from=msx(?:&|$)/.test(window.location.search || '');
     }
+    function androidTouchNavigation() {
+        return !!(HockeyData.isAndroid && HockeyData.isMobile && !HockeyData.isAndroidRemote);
+    }
     function androidTvLayoutScale(width, height) {
         return width > height && height > 0 ? Math.min(1, width / 1920, height / 1080) : 1;
     }
@@ -1116,7 +1119,8 @@
         return (HockeyData.isAndroidRemote || fromMsx) && androidScreenDepth() === 0 && (fromMsx || activeLeagueKey === null);
     }
     function setupAndroidMsxHistory() {
-        if (!launchedFromMsxAndroid() || androidHistoryReady || !window.history || !window.history.pushState || !window.history.go) { return; }
+        // Android's system Back may only navigate history, without any DOM key event.
+        if ((!launchedFromMsxAndroid() && !androidTouchNavigation()) || androidHistoryReady || !window.history || !window.history.pushState || !window.history.go) { return; }
         try {
             window.history.replaceState({hockeyLiveAndroid:0}, '');
             androidHistoryReady = true;
@@ -1186,13 +1190,14 @@
             ((HockeyData.isAndroid || HockeyData.isAndroidRemote) && (key === 4 || key === 166 || /^(?:Back|Escape|NavigateBack)$/.test(event.key || '')));
     }
     function handleBackKeyDown(event) {
-        if (HockeyData.isAndroidRemote || launchedFromMsxAndroid()) { lastAndroidBackDown = Date.now(); }
+        if (HockeyData.isAndroidRemote || launchedFromMsxAndroid() || androidTouchNavigation()) { lastAndroidBackDown = Date.now(); }
+        if (androidTouchNavigation() && androidScreenDepth() === 0 && !launchedFromMsxAndroid()) { return; }
         if (androidMsxRootBack()) { exitAndroidMsxFromKey(event); return; }
         event.preventDefault(); event.stopPropagation();
         if (!event.repeat) { back(); }
     }
     window.addEventListener('keydown', function (event) {
-        if (launchedFromMsxAndroid() && event.target === window && isBackKey(event, event.keyCode || event.which)) { handleBackKeyDown(event); }
+        if ((launchedFromMsxAndroid() || androidTouchNavigation()) && event.target === window && isBackKey(event, event.keyCode || event.which)) { handleBackKeyDown(event); }
     }, true);
     document.addEventListener('keydown', function (event) {
         var key = event.keyCode || event.which;
@@ -1212,7 +1217,7 @@
         if (playing && (key === 10252 || key === 415 || key === 19)) { event.preventDefault(); toggle(key); }
     }, true);
     function handleAndroidBackKeyUp(event) {
-        if ((!launchedFromMsxAndroid() && (!HockeyData.isAndroidRemote || !playing)) || !isBackKey(event, event.keyCode || event.which) ||
+        if ((!launchedFromMsxAndroid() && (!HockeyData.isAndroidRemote || !playing) && !(androidTouchNavigation() && androidScreenDepth() > 0)) || !isBackKey(event, event.keyCode || event.which) ||
             Date.now() - lastAndroidBackDown < 800) { return; }
         if (androidMsxRootBack()) { exitAndroidMsxFromKey(event); return; }
         event.preventDefault(); event.stopPropagation();
