@@ -4,7 +4,7 @@
     function prepare(url) {
         return url.replace(/([?&])(?:js_api|muted)=[^&#]*/g, '$1').replace(/\?&/, '?').replace(/&&+/g, '&').replace(/[?&]$/, '') + '&js_api=1&muted=0';
     }
-    function connect(frame, changed) {
+    function connect(frame, changed, onPlaying) {
         var origin = /^https:\/\/[^/]+/.exec(frame.src)[0];
         var ready = false;
         var active = true;
@@ -27,6 +27,7 @@
             if (!active || event.source !== frame.contentWindow || event.origin !== origin || !event.data || typeof event.data !== 'object') { return; }
             var data = event.data;
             if (typeof data.state === 'string') { state = data.state; }
+            if (state === 'playing' && onPlaying) { onPlaying(); onPlaying = null; }
             if (data.event === 'inited') {
                 ready = true;
                 clearInterval(handshake);

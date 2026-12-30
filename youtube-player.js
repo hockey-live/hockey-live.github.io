@@ -21,7 +21,7 @@
         if (/^UC[A-Za-z0-9_-]{22}$/.test(channel || '')) { return {channel:channel}; }
         return {invalid:true};
     }
-    function connect(frame, target, onBack, navigateFrame, keepFocus) {
+    function connect(frame, target, onBack, navigateFrame, keepFocus, onPlaying) {
         if (target.invalid) { throw new Error('Не удалось определить видео YouTube.'); }
         var origin = 'https://www.youtube-nocookie.com';
         var session = Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -69,6 +69,7 @@
                 // Keep retrying through startup instead of trusting that snapshot.
                 if (automaticSound && state === 1 && (data.info.muted === true || data.info.volume === 0)) { requestSound(false); }
             }
+            if (state === 1 && onPlaying) { onPlaying(); onPlaying = null; }
         }
         window.addEventListener('message', receive);
         frame.onload = function () { startSound(); if (keepFocus) { keepFocus(); } };

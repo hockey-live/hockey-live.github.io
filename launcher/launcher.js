@@ -6,6 +6,15 @@
     var ICON = 'https://hockey-live.github.io/launcher-icon.png';
     var ASSETS = 'https://hockey-live.github.io/launcher/';
     var entries = [], input = '', mode = 'home', error = '', secure = true;
+    var pending = null;
+    function cancelRequest() {
+        var xhr = pending;
+        pending = null;
+        if (xhr) { xhr.abort(); }
+    }
+    function entryKey(action) {
+        return String(action || '').replace(/^link:replace:/, 'link:').replace(/^(link:https?:\/\/[^/]+)\/$/i, '$1');
+    }
     function request(id) { return 'content:request:interaction:' + id + '@' + ASSETS + 'plugin.html'; }
     function forkEntry(url) {
         if (!/^https?:\/\/browser\.appinfo\.su(?:\/|$)/i.test(url)) return null;
@@ -93,29 +102,27 @@
     }
     function refresh() { TVXInteractionPlugin.executeAction('reload:content'); }
     function storeEntry(entry) {
+        var key = entryKey(entry.action);
+        if (key === request('init') || key === 'link:' + HOME || key === 'link:' + HOME + '?from=msx' ||
+            /^link:https?:\/\/(?:browser\.appinfo\.su|lampa\.mx)$/i.test(key) ||
+            entries.some(function (item) { return entryKey(item.action) === key; })) {
+            error='Это приложение уже есть в меню.'; refresh(); return;
+        }
         entries.push(entry);
         if (!save()) { entries.pop(); refresh(); return; }
         input=''; error=''; mode='home';
         TVXInteractionPlugin.executeAction(request('init'));
     }
-    function addOnce(entry) {
-        for (var i=0; i<entries.length; i++) {
-            if (entries[i].action === entry.action) {
-                input=''; error=''; mode='home';
-                TVXInteractionPlugin.executeAction(request('init')); return;
-            }
-        }
-        storeEntry(entry);
-    }
     function addTnvTrial() {
         // Public HLS linked by the broadcaster on https://tnv.ru/online/?ID=3609.
-        addOnce({name:'ТНВ · тест',action:'video:https://user91229.clients-cdnnow.ru/hls/user91229_1.m3u8'});
+        storeEntry({name:'ТНВ · тест',action:'video:https://user91229.clients-cdnnow.ru/hls/user91229_1.m3u8'});
     }
     function add() {
+        if (pending) { return; }
         var domain = input.trim().toLowerCase();
         if (domain === 'tnv') { addTnvTrial(); return; }
         if (domain === 'khl') {
-            addOnce({name:'KHL test',action:'link:https://hockey-live.github.io/index.html?khl-test=matchora'}); return;
+            storeEntry({name:'KHL test',action:'link:https://hockey-live.github.io/index.html?khl-test=matchora'}); return;
         }
         if (!/^(?:https?:\/\/)?[a-z0-9.-]+(?::[0-9]+)?(?:\/[a-z0-9._\/-]*)?$/.test(domain)) { error='Введите корректный адрес'; refresh(); return; }
         var url = /^https?:\/\//.test(domain) ? domain : (secure ? 'https://' : 'http://') + domain;
@@ -132,7 +139,10 @@
         url = url.replace(/\/$/,'') + '/msx/start.json';
         error='Загрузка приложения…'; refresh();
         var xhr = new XMLHttpRequest(); xhr.open('GET',url,true); xhr.timeout=15000;
+        pending=xhr;
         xhr.onload=function () {
+            if (pending !== xhr) { return; }
+            pending=null;
             var start, entry;
             try {
                 if (xhr.status < 200 || xhr.status >= 300) throw new Error('HTTP '+xhr.status);
@@ -144,14 +154,18 @@
                 storeEntry(entry);
             } catch (e) { error='Не удалось добавить: '+e.message; refresh(); }
         };
-        xhr.onerror=xhr.ontimeout=function(){error='Не удалось загрузить. Проверьте адрес и протокол.';refresh();};
-        xhr.send();
+        xhr.onerror=xhr.ontimeout=function(){
+            if (pending !== xhr) { return; }
+            pending=null; error='Не удалось загрузить. Проверьте адрес и протокол.'; refresh();
+        };
+        try { xhr.send(); } catch (e) { xhr.onerror(); }
     }
     function Handler() {
         this.init=function(){load();};
         this.ready=function(){};
         this.handleEvent=function(){};
         this.handleRequest=function(id,data,cb){
+            if (id === 'init') { cancelRequest(); }
             if(id==='keyboard'){mode='input';cb(keyboard());}
             else if(id==='manage') cb(manage());
             else if(/^remove-\d+$/.test(id)) cb(confirmRemove(Number(id.slice(7))));
@@ -159,6 +173,7 @@
         };
         this.handleData=function(message){
             var d=message && message.data || {};
+            if (d.op !== 'submit') { cancelRequest(); }
             if(d.op==='add'){mode='input';error='';}
             else if(d.op==='char'){if(input.length<180)input+=d.value;error='';}
             else if(d.op==='backspace'){input=input.slice(0,-1);error='';}

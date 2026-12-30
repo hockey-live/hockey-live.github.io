@@ -54,6 +54,11 @@
         }
         return null;
     }
+    function requiresServer(url) {
+        if (!githubPages || /\.(?:m3u8|mp4|mpd)(?:\?|$)/i.test(url)) { return false; }
+        var target = playerFromLink(url);
+        return !target || (target.type !== 'direct' && hasDirectAdapter(target.url));
+    }
     function normallyVisibleSource(regularLink, label, identity) {
         if (!regularLink || (!allowReedstr && reedstrSource.test(identity))) { return false; }
         var mobileApproved = allowReedstr && phoneApprovedLabels.test(label) && !/\bspguru\b/i.test(identity);
@@ -280,7 +285,7 @@
                 if (linkNode.nodeType !== 1 || linkNode.tagName.toLowerCase() !== 'a') { continue; }
                 var rawLink = clean(linkNode.getAttribute('href'));
                 var url = absolute(rawLink);
-                var regularLink = url && (url.indexOf(base) === 0 || /^https:\/\/sportplus\.watch\/hockey\//i.test(url));
+                var regularLink = url && (url.indexOf(base) === 0 || /^https:\/\/sportplus\.watch\/hockey\//i.test(url)) && !requiresServer(url);
                 if (phoneSourceTrial && url && rawLink && !/^[#?]|^(?!https?:)[a-z][a-z0-9+.-]*:/i.test(rawLink)) {
                     var testLabel = clean(linkNode.textContent);
                     if (testLabel) {
@@ -334,34 +339,53 @@
         var name = 'hockeySchedule_' + Date.now() + '_' + (++scheduleRequestId);
         var script = document.createElement('script');
         var finished = false;
-        var cancelBackup;
-        var timer;
+        var cancelBackup, backupTimer, deadline;
+        var primaryFailed = false;
+        var backupStarted = false;
+        var backupError = null;
         function cleanup() {
-            clearTimeout(timer);
+            clearTimeout(backupTimer);
+            clearTimeout(deadline);
             script.onerror = null;
             if (script.parentNode) { script.parentNode.removeChild(script); }
             delete root[name];
         }
-        function backup() {
+        function finish(error, html, origin) {
             if (finished) { return; }
             finished = true;
             cleanup();
-            cancelBackup = requestText('data/schedule.html?_=' + Date.now(), callback, 'snapshot', true);
+            if (cancelBackup && origin !== 'snapshot') { cancelBackup(); }
+            callback(error, html, origin);
+        }
+        function backup() {
+            if (finished || backupStarted) { return; }
+            backupStarted = true;
+            cancelBackup = requestText('data/schedule.html?_=' + Date.now(), function (error, html) {
+                backupError = error;
+                if (!error || primaryFailed) { finish(error, html, 'snapshot'); }
+            }, 'snapshot', true);
+        }
+        function failPrimary() {
+            if (finished) { return; }
+            primaryFailed = true;
+            if (backupError) { finish(backupError, null, 'snapshot'); }
+            else { backup(); }
         }
         root[name] = function (result) {
-            if (finished) { return; }
+            if (finished || primaryFailed) { return; }
             if (!result || result.ok !== true || typeof result.html !== 'string' ||
-                !/id\s*=\s*['\"]gametable['\"]/i.test(result.html)) { backup(); return; }
-            finished = true;
-            cleanup();
-            callback(null, result.html, 'google');
+                !/id\s*=\s*['"]gametable['"]/i.test(result.html)) { failPrimary(); return; }
+            finish(null, result.html, 'google');
         };
         script.async = true;
         script.src = googleSchedule + '?callback=' + name + '&_=' + Date.now();
-        script.onerror = backup;
-        timer = setTimeout(backup, 20000);
-        try { document.head.appendChild(script); } catch (error) { backup(); }
+        script.onerror = failPrimary;
+        // A slow primary must not add its entire timeout to the snapshot request.
+        backupTimer = setTimeout(backup, 5000);
+        deadline = setTimeout(failPrimary, 20000);
+        try { document.head.appendChild(script); } catch (error) { failPrimary(); }
         return function () {
+            if (finished) { return; }
             finished = true;
             cleanup();
             if (cancelBackup) { cancelBackup(); }

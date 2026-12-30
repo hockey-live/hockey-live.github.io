@@ -14,7 +14,7 @@
 .card.match-card.match-returned{border-color:#64e6bc;box-shadow:inset 4px 0 #64e6bc}
 #playerTouchGuard{position:absolute;inset:0;z-index:2;background:transparent;cursor:pointer}
 .msx-playback #playerbar.wcaster-mobile{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:nowrap;gap:8px;top:0;padding:8px 10px;background:transparent;pointer-events:none}
-#playerbar.wcaster-mobile #playerTitle,#playerbar.wcaster-mobile button:not(#closePlayer){display:none}
+#playerbar.wcaster-mobile #playerTitle,#playerbar.wcaster-mobile button:not(#closePlayer):not(#nextSource):not(#rememberSource){display:none}
 #playerbar.wcaster-mobile #closePlayer{order:2;pointer-events:auto;background:rgba(10,16,25,.92);min-height:44px}
 #playerbar.wcaster-mobile #playerStatus{order:1;pointer-events:none;align-self:center;max-width:65%;margin:0;padding:6px 8px;border-radius:8px;background:rgba(10,16,25,.82);color:#e3eaf5;font-size:13px}
 #webplayer.youtube-player{left:50%!important;top:50%!important;width:100vw!important;height:100vh!important;transform:translate(-50%,-50%);}
@@ -229,3 +229,31 @@
   .android-tv .selected-match { padding:18px; }
 }
 #hlsSoundHint { position:absolute; z-index:20; left:50%; bottom:13%; transform:translateX(-50%); pointer-events:none; padding:12px 20px; border-radius:10px; background:#0b1528; color:#fff; font-size:clamp(16px,2.1vw,30px); max-width:90%; text-align:center; }
+
+/* Favorites share the existing modal and the remote's directional navigation. */
+#toolbar #favorites.favorite-active,#favoriteOptions button[aria-pressed="true"]{background:#153f42;color:#78f3ca;border-color:#51b99c}
+#toolbar #favorites:focus,#favoriteOptions button:focus{outline:2px solid #78f3ca;outline-offset:2px}
+#favoriteOptions{display:flex;flex-direction:column;align-items:stretch}
+#favoriteOptions:empty{display:none}
+#favoriteOptions button{margin:8px 0 0;text-align:left;overflow-wrap:break-word}
+#favoriteOptions + #dismiss{margin-top:16px}
+.dialog{max-height:92vh;overflow-y:auto}
+#playerbar #nextSource{background:#164a4a;color:#a6f5da}
+#playerbar #nextSource:focus{border-color:#70edba}
+.msx-playback #playerbar.wcaster-mobile{flex-wrap:wrap}
+#playerbar.wcaster-mobile #nextSource,#playerbar.wcaster-mobile #rememberSource{display:inline-block;pointer-events:auto;margin:0;padding:7px 9px;font-size:13px;min-height:40px}
+#playerbar.wcaster-mobile #playerStatus{order:3;flex:0 1 auto;max-width:100%}
+@media (max-width:700px) {
+  #toolbar{gap:6px;flex-wrap:wrap}
+  #toolbar button{font-size:13px;padding:8px}
+  #favoriteOptions button{padding:9px 12px;font-size:15px}
+  .msx-playback #playerbar{padding:8px 10px;gap:5px}
+  .msx-playback #playerbar button{font-size:13px;padding:7px 8px}
+  .msx-playback #playerStatus{white-space:normal;font-size:12px}
+  .msx-playback #playerbar.wcaster-mobile #closePlayer{min-height:40px}
+}
+@media (orientation:landscape) and (max-height:700px) {
+  #toolbar button{flex:1 1 auto;font-size:13px;padding:6px 4px}
+  #toolbar{flex:0 0 auto;height:auto;flex-wrap:wrap}
+  .dialog{max-height:94vh;overflow-y:auto}
+}
